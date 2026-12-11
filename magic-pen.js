@@ -203,7 +203,6 @@
   function smoothPoints(points, brushSize) {
     const sampled = resample(points, 2.5);
     if (sampled.length < 5) return sampled;
-    const radius = clamp(brushSize * 0.22, 1.2, 4);
     return sampled.map((point, i) => {
       if (i < 2 || i >= sampled.length - 2) return point;
       const before = sampled[i - 1], after = sampled[i + 1];
