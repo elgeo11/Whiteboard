@@ -678,7 +678,12 @@
   function openSaveDialog() {
     projectNameInput.value = currentProjectName || 'My project';
     populateFolderOptions().then(() => {
-      saveFolderSelect.value = selectedFolderId || currentFolderForProject() || '';
+      const preferredFolder = selectedFolderId || currentFolderForProject();
+      if (preferredFolder && [...saveFolderSelect.options].some(option => option.value === preferredFolder)) {
+        saveFolderSelect.value = preferredFolder;
+      } else if (saveFolderSelect.options.length && saveFolderSelect.options[0].value !== '__create_folder__') {
+        saveFolderSelect.selectedIndex = 0;
+      }
     });
     saveModal.hidden = false;
     projectNameInput.focus();
