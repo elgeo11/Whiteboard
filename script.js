@@ -1183,7 +1183,7 @@
     if (isEditable || event.altKey) return;
     const canvasFocused = !document.getElementById('editorView').hidden && saveModal.hidden && clearModal.hidden;
     if (canvasFocused && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      const numericCharacter = event.key.length === 1 && !/[a-z\\s]/i.test(event.key);
+      const numericCharacter = event.key.length === 1 && !/[a-z]/i.test(event.key) && event.key.trim() !== '';
       if (numberInputEnabled && numericCharacter) {
         event.preventDefault();
         insertNumber(event.key);
