@@ -151,3 +151,74 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
   .project-actions { gap: 0; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; } }
+
+/* Folder library, project thumbnails and theme */
+:root { color-scheme: light; --page: #f5f6f7; --card: #fff; --soft: #f7f8fa; --hover: #f1f3f5; --field: #fff; }
+body { background: var(--workspace); transition: background-color .22s ease, color .22s ease; }
+.appbar, .toolbar, .project-card, .dialog, .folder-card, .drawing-card { background: var(--panel); transition: background-color .22s ease, border-color .22s ease, color .22s ease; }
+.library-view { background: var(--page); transition: background-color .22s ease; }
+.project-card, .folder-card, .drawing-card { border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+.project-header { border-color: var(--line); }
+.file-row { border-color: var(--line); }
+.dialog input, .dialog select { color: var(--ink); background: var(--field); border-color: var(--line); }
+.appbar-tools { display:flex; align-items:center; margin-left:auto; }
+.app-actions { margin-left: 0; }
+.theme-toggle { display:grid; place-items:center; width:30px; height:30px; border:1px solid var(--line); border-radius:50%; color:var(--ink); background:var(--panel); cursor:pointer; transition:transform .22s ease, background-color .22s ease, color .22s ease; }
+.theme-toggle:active { transform:rotate(24deg) scale(.9); }
+.theme-icon { font-size:17px; line-height:1; }
+.library-title-group { display:flex; align-items:center; gap:15px; }
+.library-heading-actions { display:flex; align-items:center; gap:12px; }
+.back-button { padding:7px 10px; border:1px solid var(--line); border-radius:4px; color:var(--ink); background:var(--panel); cursor:pointer; font-size:12px; }
+.view-controls { display:flex; align-items:center; gap:5px; }
+.sort-control { display:flex; align-items:center; gap:7px; color:var(--muted); font-size:11px; }
+.sort-control select, .dialog select { min-height:32px; padding:0 9px; border:1px solid var(--line); border-radius:4px; color:var(--ink); background:var(--field); font-size:11px; }
+.view-button { width:30px; height:30px; border:1px solid var(--line); border-radius:4px; color:var(--muted); background:var(--panel); cursor:pointer; font-size:17px; }
+.view-button.active { color:var(--ink); border-color:var(--accent); background:var(--accent-soft); }
+.folder-grid, .project-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:14px; max-width:1000px; margin:0 auto; }
+.folder-card { display:flex; align-items:center; gap:13px; min-height:88px; padding:15px; cursor:pointer; text-align:left; color:var(--ink); }
+.folder-card:hover, .project-card-tile:hover, .drawing-card:hover { border-color:var(--accent); transform:translateY(-1px); }
+.folder-symbol { display:grid; flex:0 0 42px; place-items:center; width:42px; height:42px; border-radius:9px; color:#b48a39; background:#f7f0df; font-size:22px; }
+.folder-meta { min-width:0; }
+.folder-name { overflow:hidden; margin-bottom:5px; font-size:13px; font-weight:700; text-overflow:ellipsis; white-space:nowrap; }
+.folder-detail { color:var(--muted); font-size:10px; }
+.folder-card .folder-actions { margin-left:auto; }
+.project-grid.list-mode { display:flex; flex-direction:column; }
+.project-card-tile { display:flex; flex-direction:column; min-width:0; padding:0; color:var(--ink); background:var(--card); cursor:pointer; text-align:left; transition:transform .16s ease, border-color .16s ease; }
+.project-grid.list-mode .project-card-tile { flex-direction:row; align-items:center; min-height:94px; }
+.project-preview { display:block; width:100%; aspect-ratio:16/10; object-fit:contain; background:#fff; border-bottom:1px solid var(--line); }
+.project-grid.list-mode .project-preview { width:125px; height:86px; aspect-ratio:auto; border:0; border-right:1px solid var(--line); }
+.project-tile-info { min-width:0; padding:11px 12px; }
+.project-tile-name { overflow:hidden; margin-bottom:5px; font-size:12px; font-weight:700; text-overflow:ellipsis; white-space:nowrap; }
+.project-tile-meta { color:var(--muted); font-size:10px; }
+.project-tile-actions { display:flex; gap:4px; margin-left:auto; padding:10px; }
+.drawing-list { display:flex; flex-direction:column; gap:9px; max-width:1000px; margin:0 auto; }
+.drawing-card { display:flex; align-items:center; gap:12px; padding:9px; }
+.drawing-preview { width:100px; height:64px; object-fit:contain; border:1px solid var(--line); border-radius:3px; background:#fff; }
+.drawing-info { flex:1; min-width:0; }
+.drawing-name { margin-bottom:4px; font-size:12px; font-weight:700; }
+.drawing-date { color:var(--muted); font-size:10px; }
+body.dark-mode {
+ color-scheme:dark;
+ --ink:#e7e9ed; --muted:#9ba3ae; --line:#343b46; --panel:#202630; --workspace:#171c23;
+ --accent:#83a8f3; --accent-soft:#29374e; --danger:#e17a7a;
+ --page:#171c23; --card:#202630; --soft:#252d38; --hover:#2a323e; --field:#1a2029;
+}
+body.dark-mode .brand { color:var(--ink); }
+body.dark-mode .action-button, body.dark-mode .open-file, body.dark-mode .modal-button:not(.primary):not(.danger),
+body.dark-mode .back-button, body.dark-mode .sort-control select, body.dark-mode .dialog select,
+body.dark-mode .dialog input { color:var(--ink); background:var(--field); border-color:var(--line); }
+body.dark-mode .action-button.primary, body.dark-mode .modal-button.primary { color:#fff; background:#3a4657; border-color:#3a4657; }
+body.dark-mode .project-header, body.dark-mode .file-row { border-color:var(--line); }
+body.dark-mode .file-icon { color:var(--muted); background:var(--soft); border-color:var(--line); }
+body.dark-mode .project-preview, body.dark-mode .drawing-preview { background:#fff; }
+body.dark-mode .theme-icon { transform:rotate(-25deg); }
+@media (max-width:700px) {
+ .appbar-tools { margin-left:auto; }
+ .app-actions { margin-left:0; }
+ .library-heading { align-items:flex-start; gap:10px; }
+ .library-heading-actions { flex-direction:column-reverse; align-items:flex-end; gap:7px; }
+ .view-controls { flex-wrap:wrap; justify-content:flex-end; }
+ .sort-control select { max-width:130px; }
+ .folder-grid, .project-grid { grid-template-columns:repeat(auto-fill,minmax(155px,1fr)); gap:9px; }
+ .project-grid.list-mode .project-preview { width:90px; }
+}
