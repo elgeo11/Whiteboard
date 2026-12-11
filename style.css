@@ -328,3 +328,33 @@ body.dark-mode .number-tool-button.active {
   border-color: #426d86;
   background: #263d4b;
 }
+
+
+/* Bucket fill and alphabet insertion tools */
+.bucket-tool-button.active { color:#a77a28; border-color:#e2d1a8; background:#f8f1df; }
+body.dark-mode .bucket-tool-button.active { color:#f0d18a; border-color:#77633c; background:#3b3324; }
+.abc-tool-button { width:36px; font-size:9px; font-weight:700; letter-spacing:-.55px; }
+.abc-tool-button.active { color:#347e58; border-color:#b8ddc8; background:#eaf6ef; }
+body.dark-mode .abc-tool-button.active { color:#a9e2bf; border-color:#416b52; background:#263b30; }
+canvas.bucket-cursor { cursor:crosshair; }
+@keyframes magicPenActivate {
+  0% { transform:scale(1); }
+  38% { transform:scale(1.13); }
+  72% { transform:scale(.97); }
+  100% { transform:scale(1); }
+}
+@keyframes magicPenSpark {
+  0% { opacity:0; transform:scale(.45) rotate(-25deg); }
+  35% { opacity:1; transform:scale(1.15) rotate(12deg); }
+  100% { opacity:0; transform:scale(.7) rotate(35deg); }
+}
+.magic-pen-button.activate-motion { animation:magicPenActivate .32s ease-out; }
+.magic-pen-button.activate-motion::before {
+  position:absolute; top:-5px; right:-4px; width:9px; height:9px;
+  border:1.5px solid currentColor; border-radius:50%; content:"";
+  pointer-events:none; animation:magicPenSpark .42s ease-out forwards;
+}
+@media (prefers-reduced-motion:reduce) {
+  .magic-pen-button.activate-motion,
+  .magic-pen-button.activate-motion::before { animation:none; }
+}
