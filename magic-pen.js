@@ -54,14 +54,20 @@
     const end={x:mean.x+ux*max,y:mean.y+uy*max};
     const errors=samples.map(p => Math.abs((p.x-mean.x)*(-uy)+(p.y-mean.y)*ux));
     const rms=Math.sqrt(errors.reduce((sum,v)=>sum+v*v,0)/errors.length);
-    const maxError=Math.max(...errors);
-    const pathLength=points.reduce((sum,p,i)=>sum+(i?distance(points[i-1],p):0),0);
+    const sortedErrors=errors.slice().sort((a,b)=>a-b);
+    const p95Error=sortedErrors[Math.min(sortedErrors.length-1,Math.floor(sortedErrors.length*0.95))];
+    const maxError=sortedErrors[sortedErrors.length-1];
+    const pathLength=points.reduce((sum,p,i) => sum+(i?distance(points[i-1],p):0),0);
     const directness=pathLength ? distance(points[0],points[points.length-1])/pathLength : 0;
-    const tolerance=Math.max(brushSize*2.1, Math.min(7, length*0.025));
 
-    // Reject loops, corners and curved writing; only high-confidence line-like marks are replaced.
-    if (rms > tolerance*0.52 || maxError > tolerance || directness < 0.82) return null;
-    return {start,end,length,rms,maxError};
+    // Be deliberately more assertive: remove visible hand wobble from intended lines,
+    // while still rejecting broad arcs and curves. Tolerance scales with brush width
+    // and stroke length so high-resolution canvases behave consistently.
+    const tolerance=Math.max(brushSize*3.5, Math.min(18, length*0.055));
+
+    // Ignore a tiny number of isolated pointer spikes, but reject sustained curvature.
+    if (rms > tolerance*0.72 || p95Error > tolerance || directness < 0.70) return null;
+    return {start,end,length,rms,maxError,p95Error,tolerance};
   }
 
   function drawLine(ctx, canvas, stroke, line) {
