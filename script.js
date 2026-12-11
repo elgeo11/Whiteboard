@@ -18,9 +18,17 @@
   const saveForm = document.getElementById('saveForm');
   const projectNameInput = document.getElementById('projectName');
   const fileNameInput = document.getElementById('fileName');
+  const saveFolderSelect = document.getElementById('saveFolder');
+  const libraryBack = document.getElementById('libraryBack');
+  const libraryTitle = document.getElementById('libraryTitle');
+  const libraryCount = document.getElementById('libraryCount');
+  const libraryEmpty = document.getElementById('libraryEmpty');
+  const projectList = document.getElementById('projectList');
+  const viewControls = document.getElementById('projectViewControls');
+  const projectSort = document.getElementById('projectSort');
 
   const DB_NAME = 'simple-whiteboard-local';
-  const DB_VERSION = 1;
+  const DB_VERSION = 2;
   const MAX_HISTORY = 40;
   const BACKGROUND = '#ffffff';
 
@@ -40,11 +48,30 @@
   let currentProjectName = '';
   let currentFileName = 'Untitled';
   let dirty = false;
+  let selectedFolderId = null;
+  let selectedProjectId = null;
+  let projectView = 'grid';
 
   function makeId() {
     return window.crypto && typeof window.crypto.randomUUID === 'function'
       ? window.crypto.randomUUID()
       : 'wb-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+  }
+
+  function toggleTheme() {
+    const dark = document.body.classList.toggle('dark-mode');
+    localStorage.setItem('whiteboard-theme', dark ? 'dark' : 'light');
+    const button = document.getElementById('themeToggle');
+    button.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
+    button.querySelector('.theme-icon').textContent = dark ? '☀' : '☾';
+  }
+
+  function applySavedTheme() {
+    const dark = localStorage.getItem('whiteboard-theme') === 'dark';
+    document.body.classList.toggle('dark-mode', dark);
+    const button = document.getElementById('themeToggle');
+    button.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
+    button.querySelector('.theme-icon').textContent = dark ? '☀' : '☾';
   }
 
   function showToast(message) {
@@ -84,6 +111,23 @@
           const files = db.createObjectStore('files', { keyPath: 'id' });
           files.createIndex('projectId', 'projectId', { unique: false });
           files.createIndex('projectAndName', ['projectId', 'name'], { unique: true });
+        }
+        if (!db.objectStoreNames.contains('folders')) {
+          const folders = db.createObjectStore('folders', { keyPath: 'id' });
+          folders.createIndex('name', 'name', { unique: true });
+          if (request.transaction && request.transaction.objectStoreNames.contains('projects')) {
+            const folder = { id: 'folder-default', name: 'Unsorted', createdAt: Date.now(), updatedAt: Date.now() };
+            folders.put(folder);
+            const cursorRequest = request.transaction.objectStore('projects').openCursor();
+            cursorRequest.onsuccess = () => {
+              const cursor = cursorRequest.result;
+              if (!cursor) return;
+              const project = cursor.value;
+              project.folderId = folder.id;
+              cursor.update(project);
+              cursor.continue();
+            };
+          }
         }
       };
       request.onsuccess = () => resolve(request.result);
@@ -363,91 +407,213 @@
     return button;
   }
 
+  async function getAllFolders() {
+    return dbRequest('folders', 'readonly', store => store.getAll());
+  }
+
+  async function getFolderProjects(folderId) {
+    const all = await getAllProjects();
+    return all.filter(project => project.folderId === folderId);
+  }
+
+  function setLibraryEmpty(message) {
+    libraryEmpty.textContent = message;
+    libraryEmpty.hidden = false;
+  }
+
+  function makePreview(dataUrl, className) {
+    const img = document.createElement('img');
+    img.className = className;
+    img.alt = 'Drawing preview';
+    img.src = dataUrl || '';
+    return img;
+  }
+
+  function folderCard(folder, projects) {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'folder-card';
+    const icon = document.createElement('span');
+    icon.className = 'folder-symbol';
+    icon.textContent = '▰';
+    const meta = document.createElement('span');
+    meta.className = 'folder-meta';
+    const name = document.createElement('span');
+    name.className = 'folder-name';
+    name.textContent = folder.name;
+    const detail = document.createElement('span');
+    detail.className = 'folder-detail';
+    const count = projects.length;
+    detail.textContent = count + (count === 1 ? ' project' : ' projects') + ' · Updated ' + formatDate(folder.updatedAt);
+    meta.append(name, detail);
+    const actions = document.createElement('span');
+    actions.className = 'folder-actions';
+    const rename = makeButton('Rename', 'small-button', event => {});
+    rename.addEventListener('click', event => {
+      event.stopPropagation();
+      renameFolder(folder);
+    });
+    const remove = makeButton('Delete', 'small-button danger', event => {});
+    remove.addEventListener('click', event => {
+      event.stopPropagation();
+      deleteFolder(folder, count);
+    });
+    actions.append(rename, remove);
+    card.append(icon, meta, actions);
+    card.addEventListener('click', () => {
+      selectedFolderId = folder.id;
+      selectedProjectId = null;
+      renderLibrary();
+    });
+    return card;
+  }
+
   async function renderLibrary() {
-    const list = document.getElementById('projectList');
-    const empty = document.getElementById('libraryEmpty');
-    const countLabel = document.getElementById('libraryCount');
-    list.replaceChildren();
-
+    projectList.replaceChildren();
+    libraryEmpty.hidden = true;
+    libraryBack.hidden = !selectedFolderId;
+    viewControls.hidden = !selectedFolderId || !!selectedProjectId;
+    document.getElementById('createProjectBtn').hidden = !!selectedProjectId;
     try {
-      const projects = await getAllProjects();
-      projects.sort((a, b) => b.updatedAt - a.updatedAt);
-      let fileCount = 0;
-
-      for (const project of projects) {
-        const files = await getProjectFiles(project.id);
-        files.sort((a, b) => b.updatedAt - a.updatedAt);
-        fileCount += files.length;
-
-        const card = document.createElement('section');
-        card.className = 'project-card';
-        const header = document.createElement('div');
-        header.className = 'project-header';
-        const name = document.createElement('div');
-        name.className = 'project-name';
-        name.textContent = project.name;
-        const actions = document.createElement('div');
-        actions.className = 'project-actions';
-        actions.append(
-          makeButton('Rename', 'small-button', () => renameProject(project)),
-          makeButton('Delete', 'small-button danger', () => deleteProject(project))
-        );
-        header.append(name, actions);
-
-        const fileList = document.createElement('div');
-        fileList.className = 'file-list';
-
-        for (const file of files) {
-          const row = document.createElement('div');
-          row.className = 'file-row';
-          const icon = document.createElement('div');
-          icon.className = 'file-icon';
-          icon.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>';
-          const info = document.createElement('div');
-          info.className = 'file-info';
-          const fileName = document.createElement('div');
-          fileName.className = 'file-name';
-          fileName.textContent = file.name;
-          const date = document.createElement('div');
-          date.className = 'file-date';
-          date.textContent = 'Saved ' + formatDate(file.updatedAt);
-          info.append(fileName, date);
-          const fileActions = document.createElement('div');
-          fileActions.className = 'file-actions';
-          fileActions.append(
-            makeButton('Rename', 'small-button', () => renameFile(file)),
-            makeButton('Delete', 'small-button danger', () => deleteFile(file)),
-            makeButton('Open', 'open-file', () => openFile(file.id))
-          );
-          row.append(icon, info, fileActions);
-          fileList.append(row);
+      const folders = await getAllFolders();
+      folders.sort((a,b) => a.name.localeCompare(b.name));
+      if (!selectedFolderId) {
+        libraryTitle.textContent = 'Folders';
+        let total = 0;
+        for (const folder of folders) {
+          const projects = await getFolderProjects(folder.id);
+          total += projects.length;
+          projectList.append(folderCard(folder, projects));
         }
-
-        if (!files.length) {
-          const noFiles = document.createElement('div');
-          noFiles.className = 'file-date';
-          noFiles.style.padding = '14px';
-          noFiles.textContent = 'No files in this project yet.';
-          fileList.append(noFiles);
-        }
-
-        card.append(header, fileList);
-        list.append(card);
+        projectList.className = 'project-list folder-grid';
+        libraryCount.textContent = folders.length + (folders.length === 1 ? ' folder' : ' folders') + ' · ' + total + (total === 1 ? ' project' : ' projects');
+        if (!folders.length) setLibraryEmpty('No folders yet. Create a project and add its folder when saving.');
+        return;
       }
 
-      countLabel.textContent = fileCount + (fileCount === 1 ? ' saved file' : ' saved files');
-      empty.hidden = projects.length > 0;
+      const folder = folders.find(item => item.id === selectedFolderId);
+      if (!folder) {
+        selectedFolderId = null;
+        selectedProjectId = null;
+        renderLibrary();
+        return;
+      }
+      const projects = await getFolderProjects(folder.id);
+      if (selectedProjectId) {
+        const project = projects.find(item => item.id === selectedProjectId);
+        if (!project) {
+          selectedProjectId = null;
+          renderLibrary();
+          return;
+        }
+        libraryTitle.textContent = project.name;
+        const files = await getProjectFiles(project.id);
+        files.sort((a,b) => b.updatedAt - a.updatedAt);
+        libraryCount.textContent = folder.name + ' · ' + files.length + (files.length === 1 ? ' saved drawing' : ' saved drawings');
+        projectList.className = 'project-list drawing-list';
+        for (const file of files) {
+          const card = document.createElement('article');
+          card.className = 'drawing-card';
+          card.append(makePreview(file.dataUrl, 'drawing-preview'));
+          const info = document.createElement('div');
+          info.className = 'drawing-info';
+          const name = document.createElement('div');
+          name.className = 'drawing-name';
+          name.textContent = file.name;
+          const date = document.createElement('div');
+          date.className = 'drawing-date';
+          date.textContent = 'Saved ' + formatDate(file.updatedAt);
+          info.append(name,date);
+          const actions = document.createElement('div');
+          actions.className = 'file-actions';
+          actions.append(
+            makeButton('Rename','small-button',() => renameFile(file)),
+            makeButton('Delete','small-button danger',() => deleteFile(file)),
+            makeButton('Open','open-file',() => openFile(file.id))
+          );
+          card.append(info,actions);
+          projectList.append(card);
+        }
+        if (!files.length) setLibraryEmpty('No drawings in this project yet.');
+        return;
+      }
+
+      libraryTitle.textContent = folder.name;
+      libraryCount.textContent = projects.length + (projects.length === 1 ? ' project' : ' projects');
+      const sortMode = projectSort.value;
+      projects.sort((a,b) => sortMode === 'name' ? a.name.localeCompare(b.name) : sortMode === 'created' ? a.createdAt - b.createdAt : b.updatedAt - a.updatedAt);
+      projectList.className = 'project-list project-grid' + (projectView === 'list' ? ' list-mode' : '');
+      document.getElementById('gridViewBtn').classList.toggle('active', projectView === 'grid');
+      document.getElementById('listViewBtn').classList.toggle('active', projectView === 'list');
+      for (const project of projects) {
+        const files = await getProjectFiles(project.id);
+        files.sort((a,b) => b.updatedAt - a.updatedAt);
+        const latest = files[0];
+        const tile = document.createElement('button');
+        tile.type = 'button';
+        tile.className = 'project-card-tile';
+        tile.append(makePreview(latest ? latest.dataUrl : '', 'project-preview'));
+        const info = document.createElement('span');
+        info.className = 'project-tile-info';
+        const name = document.createElement('span');
+        name.className = 'project-tile-name';
+        name.textContent = project.name;
+        const meta = document.createElement('span');
+        meta.className = 'project-tile-meta';
+        meta.textContent = files.length + (files.length === 1 ? ' drawing' : ' drawings') + ' · ' + (latest ? 'Saved ' + formatDate(latest.updatedAt) : 'Empty project');
+        info.append(name,meta);
+        tile.append(info);
+        tile.addEventListener('click', () => {
+          selectedProjectId = project.id;
+          renderLibrary();
+        });
+        projectList.append(tile);
+      }
+      if (!projects.length) setLibraryEmpty('This folder is empty. Create a project to get started.');
     } catch (error) {
-      countLabel.textContent = 'Storage unavailable';
-      empty.hidden = false;
-      empty.textContent = error.message;
+      libraryCount.textContent = 'Storage unavailable';
+      setLibraryEmpty(error.message || 'Could not load the Library.');
     }
   }
 
-  async function saveCurrentFile(projectName, fileName) {
+  async function createFolder(name) {
+    const clean = name.trim();
+    if (!clean) return null;
+    const now = Date.now();
+    const folder = { id: makeId(), name: clean, createdAt: now, updatedAt: now };
+    await dbRequest('folders','readwrite',store => store.add(folder));
+    return folder;
+  }
+
+  async function renameFolder(folder) {
+    const next = window.prompt('Folder name', folder.name);
+    if (next === null || !next.trim() || next.trim() === folder.name) return;
+    try {
+      const db = await openDatabase();
+      await new Promise((resolve,reject) => {
+        const tx = db.transaction('folders','readwrite');
+        const store = tx.objectStore('folders');
+        const req = store.get(folder.id);
+        req.onsuccess = () => { const item = req.result; item.name = next.trim(); item.updatedAt = Date.now(); store.put(item); };
+        tx.oncomplete = resolve;
+        tx.onerror = tx.onabort = () => reject(tx.error);
+      });
+      renderLibrary();
+    } catch { showToast('A folder with that name already exists.'); }
+  }
+
+  async function deleteFolder(folder, projectCount) {
+    if (projectCount) { showToast('Move or delete its projects before deleting this folder.'); return; }
+    if (!window.confirm('Delete folder "' + folder.name + '"?')) return;
+    await dbRequest('folders','readwrite',store => store.delete(folder.id));
+    if (selectedFolderId === folder.id) selectedFolderId = null;
+    renderLibrary();
+  }
+
+  async function saveCurrentFile(projectName, fileName, folderId) {
     const cleanProject = projectName.trim();
     const cleanFile = fileName.trim();
-    if (!cleanProject || !cleanFile) throw new Error('Enter both a project and file name.');
+    if (!cleanProject || !cleanFile || !folderId) throw new Error('Enter a project name and choose a folder.');
 
     const db = await openDatabase();
     const now = Date.now();
@@ -464,10 +630,11 @@
       projectRequest.onsuccess = () => {
         let project = projectRequest.result;
         if (!project) {
-          project = { id: makeId(), name: cleanProject, createdAt: now, updatedAt: now };
+          project = { id: makeId(), name: cleanProject, folderId, createdAt: now, updatedAt: now };
           projects.add(project);
         } else {
           project.updatedAt = now;
+          project.folderId = folderId;
           projects.put(project);
         }
         savedProjectId = project.id;
@@ -494,9 +661,54 @@
     });
   }
 
+  function currentFolderForProject() {
+    return selectedFolderId || null;
+  }
+
+  async function populateFolderOptions() {
+    const folders = await getAllFolders();
+    folders.sort((a,b) => a.name.localeCompare(b.name));
+    saveFolderSelect.replaceChildren();
+    for (const folder of folders) {
+      const option = document.createElement('option');
+      option.value = folder.id;
+      option.textContent = folder.name;
+      saveFolderSelect.append(option);
+    }
+    const createOption = document.createElement('option');
+    createOption.value = '__create_folder__';
+    createOption.textContent = '+ Create new folder…';
+    saveFolderSelect.append(createOption);
+    if (!folders.length) {
+      saveFolderSelect.value = '__create_folder__';
+      await promptCreateFolderFromSave();
+    }
+  }
+
+  async function promptCreateFolderFromSave() {
+    const name = window.prompt('New folder name');
+    if (!name || !name.trim()) {
+      if (!saveFolderSelect.options.length || saveFolderSelect.options[0].value === '__create_folder__') {
+        saveFolderSelect.value = '';
+      }
+      return;
+    }
+    try {
+      const folder = await createFolder(name);
+      await populateFolderOptions();
+      saveFolderSelect.value = folder.id;
+      selectedFolderId = folder.id;
+    } catch {
+      showToast('A folder with that name already exists.');
+    }
+  }
+
   function openSaveDialog() {
     projectNameInput.value = currentProjectName || 'My project';
     fileNameInput.value = currentFileName === 'Untitled' ? 'Untitled board' : currentFileName;
+    populateFolderOptions().then(() => {
+      saveFolderSelect.value = selectedFolderId || currentFolderForProject() || '';
+    });
     saveModal.hidden = false;
     projectNameInput.focus();
     projectNameInput.select();
@@ -658,6 +870,15 @@
   document.getElementById('saveBtn').addEventListener('click', openSaveDialog);
   document.getElementById('newBtn').addEventListener('click', newBoard);
   document.getElementById('createProjectBtn').addEventListener('click', createProject);
+  libraryBack.addEventListener('click', () => {
+    if (selectedProjectId) selectedProjectId = null;
+    else selectedFolderId = null;
+    renderLibrary();
+  });
+  projectSort.addEventListener('change', renderLibrary);
+  document.getElementById('gridViewBtn').addEventListener('click', () => { projectView = 'grid'; renderLibrary(); });
+  document.getElementById('listViewBtn').addEventListener('click', () => { projectView = 'list'; renderLibrary(); });
+  document.getElementById('themeToggle').addEventListener('click', toggleTheme);
   document.getElementById('exportBtn').addEventListener('click', exportPNG);
 
   saveForm.addEventListener('submit', async (event) => {
@@ -665,12 +886,14 @@
     const submit = saveForm.querySelector('[type="submit"]');
     submit.disabled = true;
     try {
-      const saved = await saveCurrentFile(projectNameInput.value, fileNameInput.value);
+      const saved = await saveCurrentFile(projectNameInput.value, fileNameInput.value, saveFolderSelect.value);
       currentProjectId = saved.projectId;
       currentFileId = saved.fileId;
       setCurrentNames(projectNameInput.value.trim(), fileNameInput.value.trim());
       setDirty(false);
       saveModal.hidden = true;
+      selectedFolderId = saveFolderSelect.value;
+      selectedProjectId = saved.projectId;
       showToast('Saved to Library');
     } catch (error) {
       showToast(error.message || 'Could not save this drawing.');
@@ -679,6 +902,10 @@
     }
   });
 
+  saveFolderSelect.addEventListener('change', async () => {
+    if (saveFolderSelect.value === '__create_folder__') await promptCreateFolderFromSave();
+    else selectedFolderId = saveFolderSelect.value || null;
+  });
   document.getElementById('cancelSave').addEventListener('click', () => { saveModal.hidden = true; });
   saveModal.addEventListener('click', event => { if (event.target === saveModal) saveModal.hidden = true; });
 
@@ -752,6 +979,7 @@
     });
   }
 
+  applySavedTheme();
   updateBrushPreview();
   resizeCanvas(false);
   setTool('pen');
