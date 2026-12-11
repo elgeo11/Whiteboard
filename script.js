@@ -11,6 +11,7 @@
   const redoBtn = document.getElementById('redoBtn');
   const penTool = document.getElementById('penTool');
   const eraserTool = document.getElementById('eraserTool');
+  const magicPenToggle = document.getElementById('magicPenToggle');
   const customColor = document.getElementById('customColor');
   const toast = document.getElementById('toast');
   const clearModal = document.getElementById('clearModal');
@@ -36,6 +37,8 @@
   let brushSize = Number(sizeInput.value);
   let drawing = false;
   let lastPoint = null;
+  let magicPenEnabled = false;
+  let activeStroke = null;
   let history = [];
   let historyIndex = -1;
   let toastTimer = null;
@@ -168,6 +171,17 @@
   function updateHistoryButtons() {
     undoBtn.disabled = historyIndex <= 0;
     redoBtn.disabled = historyIndex >= history.length - 1;
+  }
+
+  function setMagicPen(enabled) {
+    magicPenEnabled = enabled;
+    magicPenToggle.classList.toggle('active', enabled);
+    magicPenToggle.setAttribute('aria-pressed', String(enabled));
+    magicPenToggle.setAttribute('aria-label', enabled ? 'Magic Pen on' : 'Magic Pen off');
+    magicPenToggle.title = enabled
+      ? 'Magic Pen on: smooths handwriting when you release the pointer'
+      : 'Magic Pen off: draw normally';
+    showToast(enabled ? 'Magic Pen enabled' : 'Magic Pen disabled');
   }
 
   function setTool(nextTool) {
@@ -315,6 +329,13 @@
     canvas.setPointerCapture(event.pointerId);
     drawing = true;
     lastPoint = getCanvasPoint(event);
+    activeStroke = {
+      points: [lastPoint],
+      before: magicPenEnabled && tool === 'pen' ? canvas.toDataURL('image/png') : null,
+      color,
+      size: brushSize,
+      tool
+    };
     const scale = canvas.width / canvas.getBoundingClientRect().width;
     const strokeColor = tool === 'eraser' ? BACKGROUND : color;
 
@@ -331,6 +352,10 @@
     if (!drawing) return;
     event.preventDefault();
     const point = getCanvasPoint(event);
+    if (activeStroke) {
+      const previous = activeStroke.points[activeStroke.points.length - 1];
+      if (Math.hypot(point.x - previous.x, point.y - previous.y) >= 1.2) activeStroke.points.push(point);
+    }
     const scale = canvas.width / canvas.getBoundingClientRect().width;
 
     ctx.save();
@@ -347,11 +372,60 @@
     lastPoint = point;
   }
 
-  function stopDrawing(event) {
+  function drawSmoothedStroke(stroke) {
+    const points = stroke.points;
+    const scale = canvas.width / canvas.getBoundingClientRect().width;
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = stroke.tool === 'eraser' ? BACKGROUND : stroke.color;
+    ctx.fillStyle = stroke.tool === 'eraser' ? BACKGROUND : stroke.color;
+    ctx.lineWidth = stroke.size * scale;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    if (points.length < 2) {
+      ctx.beginPath();
+      ctx.arc(points[0].x, points[0].y, stroke.size * scale / 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    // Midpoint quadratic smoothing keeps the original stroke shape while removing small hand jitters.
+    ctx.beginPath();
+    ctx.moveTo(points[0].x, points[0].y);
+    if (points.length === 2) {
+      ctx.lineTo(points[1].x, points[1].y);
+    } else {
+      for (let i = 1; i < points.length - 1; i++) {
+        const midpoint = {
+          x: (points[i].x + points[i + 1].x) / 2,
+          y: (points[i].y + points[i + 1].y) / 2
+        };
+        ctx.quadraticCurveTo(points[i].x, points[i].y, midpoint.x, midpoint.y);
+      }
+      const last = points[points.length - 1];
+      ctx.lineTo(last.x, last.y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  async function stopDrawing(event) {
     if (!drawing) return;
     drawing = false;
     lastPoint = null;
     if (event && canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+    const stroke = activeStroke;
+    activeStroke = null;
+    if (stroke && stroke.before && stroke.points.length) {
+      try {
+        await renderImage(stroke.before);
+        drawSmoothedStroke(stroke);
+      } catch {
+        // Keep the live stroke if the snapshot cannot be restored.
+      }
+    }
     saveHistory();
   }
 
@@ -943,6 +1017,7 @@
 
   penTool.addEventListener('click', () => setTool('pen'));
   eraserTool.addEventListener('click', () => setTool('eraser'));
+  magicPenToggle.addEventListener('click', () => setMagicPen(!magicPenEnabled));
   document.getElementById('colorGrid').addEventListener('click', (event) => {
     const swatch = event.target.closest('.color-swatch');
     if (swatch) setColor(swatch.dataset.color);
