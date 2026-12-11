@@ -4,10 +4,9 @@
   const canvas = document.getElementById('board');
   const ctx = canvas.getContext('2d', { alpha: false });
   const frame = document.getElementById('canvasFrame');
-  const emptyHint = document.getElementById('emptyHint');
-  const saveStatus = document.getElementById('saveStatus');
   const sizeInput = document.getElementById('brushSize');
   const sizeValue = document.getElementById('sizeValue');
+  const brushPreview = document.getElementById('brushPreview');
   const undoBtn = document.getElementById('undoBtn');
   const redoBtn = document.getElementById('redoBtn');
   const penTool = document.getElementById('penTool');
@@ -25,23 +24,15 @@
   let lastPoint = null;
   let history = [];
   let historyIndex = -1;
-  let hasContent = false;
   let toastTimer = null;
   let resizeTimer = null;
-
-  function setStatus(message) {
-    saveStatus.textContent = message;
-  }
+  let snapshotRenderId = 0;
 
   function showToast(message) {
     toast.textContent = message;
     toast.classList.add('visible');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toast.classList.remove('visible'), 2300);
-  }
-
-  function updateEmptyHint() {
-    emptyHint.classList.toggle('hidden', hasContent);
+    toastTimer = setTimeout(() => toast.classList.remove('visible'), 1800);
   }
 
   function updateHistoryButtons() {
@@ -67,7 +58,16 @@
       swatch.classList.toggle('selected', selected);
       swatch.setAttribute('aria-pressed', String(selected));
     });
-    if (tool === 'eraser') setTool('pen');
+    updateBrushPreview();
+  }
+
+  function updateBrushPreview() {
+    const previewSize = Math.max(3, Math.min(18, brushSize));
+    brushPreview.style.width = previewSize + 'px';
+    brushPreview.style.height = previewSize + 'px';
+    brushPreview.style.background = tool === 'eraser' ? '#b9bec5' : color;
+    sizeValue.value = String(brushSize);
+    sizeValue.textContent = String(brushSize);
   }
 
   function getCanvasPoint(event) {
@@ -85,34 +85,32 @@
 
   function paintBackground() {
     ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = BACKGROUND;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.restore();
   }
 
   function renderSnapshot(snapshot) {
+    const renderId = ++snapshotRenderId;
     const image = new Image();
     image.onload = () => {
-      ctx.save();
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.fillStyle = BACKGROUND;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      if (renderId !== snapshotRenderId) return;
+      paintBackground();
       ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-      ctx.restore();
       configureContext();
-      hasContent = snapshot.hasContent;
-      updateEmptyHint();
-      setStatus('Ready to draw');
     };
     image.src = snapshot.data;
   }
 
   function makeSnapshot() {
-    return { data: canvas.toDataURL('image/png'), hasContent };
+    return { data: canvas.toDataURL('image/png') };
   }
 
   function saveHistory() {
-    if (historyIndex < history.length - 1) history = history.slice(0, historyIndex + 1);
+    if (historyIndex < history.length - 1) {
+      history = history.slice(0, historyIndex + 1);
+    }
     history.push(makeSnapshot());
     if (history.length > MAX_HISTORY) history.shift();
     historyIndex = history.length - 1;
@@ -123,21 +121,27 @@
     if (historyIndex <= 0) return;
     historyIndex--;
     renderSnapshot(history[historyIndex]);
+    updateHistoryButtons();
   }
 
   function redo() {
     if (historyIndex >= history.length - 1) return;
     historyIndex++;
     renderSnapshot(history[historyIndex]);
+    updateHistoryButtons();
   }
 
   function resizeCanvas(preserve = true) {
     const rect = frame.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
+
     const oldWidth = canvas.width;
     const oldHeight = canvas.height;
-    const oldImage = preserve && oldWidth && oldHeight ? canvas.toDataURL('image/png') : null;
+    const oldImage = preserve && oldWidth && oldHeight
+      ? canvas.toDataURL('image/png')
+      : null;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
     canvas.width = Math.round(rect.width * dpr);
     canvas.height = Math.round(rect.height * dpr);
     configureContext();
@@ -148,12 +152,9 @@
       image.onload = () => {
         ctx.drawImage(image, 0, 0, oldWidth, oldHeight, 0, 0, canvas.width, canvas.height);
         configureContext();
-        saveHistory();
       };
       image.src = oldImage;
     } else {
-      hasContent = false;
-      updateEmptyHint();
       history = [];
       historyIndex = -1;
       saveHistory();
@@ -166,28 +167,28 @@
     canvas.setPointerCapture(event.pointerId);
     drawing = true;
     lastPoint = getCanvasPoint(event);
+
+    const scale = canvas.width / canvas.getBoundingClientRect().width;
+    const strokeColor = tool === 'eraser' ? BACKGROUND : color;
     ctx.save();
     ctx.globalCompositeOperation = 'source-over';
-    ctx.strokeStyle = tool === 'eraser' ? BACKGROUND : color;
-    ctx.fillStyle = tool === 'eraser' ? BACKGROUND : color;
-    ctx.lineWidth = brushSize * (canvas.width / canvas.getBoundingClientRect().width);
+    ctx.fillStyle = strokeColor;
     ctx.beginPath();
-    ctx.arc(lastPoint.x, lastPoint.y, ctx.lineWidth / 2, 0, Math.PI * 2);
+    ctx.arc(lastPoint.x, lastPoint.y, brushSize * scale / 2, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
-    hasContent = true;
-    updateEmptyHint();
-    setStatus('Drawing…');
   }
 
   function draw(event) {
     if (!drawing) return;
     event.preventDefault();
     const point = getCanvasPoint(event);
+    const scale = canvas.width / canvas.getBoundingClientRect().width;
+
     ctx.save();
     ctx.globalCompositeOperation = 'source-over';
     ctx.strokeStyle = tool === 'eraser' ? BACKGROUND : color;
-    ctx.lineWidth = brushSize * (canvas.width / canvas.getBoundingClientRect().width);
+    ctx.lineWidth = brushSize * scale;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.beginPath();
@@ -202,21 +203,16 @@
     if (!drawing) return;
     drawing = false;
     lastPoint = null;
-    if (event && canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+    if (event && canvas.hasPointerCapture(event.pointerId)) {
+      canvas.releasePointerCapture(event.pointerId);
+    }
     saveHistory();
-    setStatus('Changes on canvas');
   }
 
   function clearCanvas() {
-    ctx.save();
-    ctx.globalCompositeOperation = 'source-over';
     paintBackground();
-    ctx.restore();
-    hasContent = false;
-    updateEmptyHint();
     saveHistory();
-    setStatus('Canvas cleared');
-    showToast('Canvas cleared. You can undo this action.');
+    showToast('Canvas cleared');
   }
 
   function exportPNG() {
@@ -226,41 +222,44 @@
     document.body.appendChild(link);
     link.click();
     link.remove();
-    showToast('Your whiteboard has been exported.');
+    showToast('PNG exported');
   }
 
   penTool.addEventListener('click', () => setTool('pen'));
   eraserTool.addEventListener('click', () => setTool('eraser'));
+
   document.getElementById('colorGrid').addEventListener('click', (event) => {
     const swatch = event.target.closest('.color-swatch');
     if (swatch) setColor(swatch.dataset.color);
   });
+
   customColor.addEventListener('input', (event) => setColor(event.target.value));
+
   sizeInput.addEventListener('input', () => {
     brushSize = Number(sizeInput.value);
-    sizeValue.value = brushSize + ' px';
-    sizeValue.textContent = brushSize + ' px';
+    updateBrushPreview();
   });
+
   undoBtn.addEventListener('click', undo);
   redoBtn.addEventListener('click', redo);
   document.getElementById('exportBtn').addEventListener('click', exportPNG);
+
   document.getElementById('clearBtn').addEventListener('click', () => {
-    if (!hasContent) {
-      showToast('Your canvas is already empty.');
-      return;
-    }
     clearModal.hidden = false;
     document.getElementById('cancelClear').focus();
   });
+
   document.getElementById('cancelClear').addEventListener('click', () => {
     clearModal.hidden = true;
     document.getElementById('clearBtn').focus();
   });
+
   document.getElementById('confirmClear').addEventListener('click', () => {
     clearModal.hidden = true;
     clearCanvas();
     document.getElementById('clearBtn').focus();
   });
+
   clearModal.addEventListener('click', (event) => {
     if (event.target === clearModal) clearModal.hidden = true;
   });
@@ -269,19 +268,21 @@
   canvas.addEventListener('pointermove', draw);
   canvas.addEventListener('pointerup', stopDrawing);
   canvas.addEventListener('pointercancel', stopDrawing);
-  canvas.addEventListener('lostpointercapture', () => {
-    if (drawing) stopDrawing();
+  canvas.addEventListener('lostpointercapture', (event) => {
+    if (drawing) stopDrawing(event);
   });
 
   document.addEventListener('keydown', (event) => {
     const target = event.target;
     const typing = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
+
     if (event.key === 'Escape' && !clearModal.hidden) {
       clearModal.hidden = true;
       document.getElementById('clearBtn').focus();
       return;
     }
-    if (typing || event.altKey || event.metaKey) return;
+    if (typing || event.altKey) return;
+
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
       event.preventDefault();
       event.shiftKey ? redo() : undo();
@@ -308,8 +309,7 @@
     });
   }
 
-  sizeValue.value = brushSize + ' px';
-  sizeValue.textContent = brushSize + ' px';
+  updateBrushPreview();
   resizeCanvas(false);
   setTool('pen');
 })();
