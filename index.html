@@ -3,111 +3,92 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#f5f6f8">
-  <meta name="description" content="A simple, responsive whiteboard for sketching and sharing ideas.">
+  <meta name="theme-color" content="#f1f2f4">
+  <meta name="description" content="A simple browser whiteboard.">
   <title>Whiteboard</title>
   <link rel="stylesheet" href="style.css">
   <script src="script.js" defer></script>
 </head>
 <body>
-  <main class="app">
-    <header class="topbar">
-      <a class="brand" href="#" aria-label="Whiteboard home">
-        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20 8.5 19 19 8.5a2.12 2.12 0 0 0-3-3L5.5 16 4 20Z"/><path d="m14.5 7.5 3 3"/></svg></span>
-        <span>Whiteboard</span>
-      </a>
-      <div class="top-actions">
-        <span class="save-status" id="saveStatus" aria-live="polite">Ready to draw</span>
-        <button class="button button-primary" id="exportBtn" type="button" title="Export your whiteboard as a PNG">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M5 17v3h14v-3"/></svg>
-          <span>Export PNG</span>
+  <div class="app">
+    <header class="toolbar" role="toolbar" aria-label="Whiteboard tools">
+      <a class="brand" href="#" aria-label="Whiteboard">Whiteboard</a>
+
+      <span class="divider" aria-hidden="true"></span>
+
+      <div class="tool-group" role="group" aria-label="Drawing tools">
+        <button class="tool-button active" id="penTool" type="button" aria-label="Pen" aria-pressed="true" title="Pen (P)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4.5-1L19 8.5a2.12 2.12 0 0 0-3-3L5.5 16 4 20Z"/><path d="m14.5 7.5 3 3"/></svg>
+        </button>
+        <button class="tool-button" id="eraserTool" type="button" aria-label="Eraser" aria-pressed="false" title="Eraser (E)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 21-4-4a2 2 0 0 1 0-2.8L13.2 4a2 2 0 0 1 2.8 0l5 5a2 2 0 0 1 0 2.8L11 21H7Z"/><path d="m7 21 8-8"/></svg>
         </button>
       </div>
+
+      <span class="divider" aria-hidden="true"></span>
+
+      <div class="colors" id="colorGrid" role="group" aria-label="Drawing color">
+        <button class="color-swatch selected" type="button" data-color="#20242c" style="--swatch:#20242c" aria-label="Black" aria-pressed="true"></button>
+        <button class="color-swatch" type="button" data-color="#e34b4b" style="--swatch:#e34b4b" aria-label="Red" aria-pressed="false"></button>
+        <button class="color-swatch" type="button" data-color="#ed9638" style="--swatch:#ed9638" aria-label="Orange" aria-pressed="false"></button>
+        <button class="color-swatch" type="button" data-color="#e3bd36" style="--swatch:#e3bd36" aria-label="Yellow" aria-pressed="false"></button>
+        <button class="color-swatch" type="button" data-color="#39a879" style="--swatch:#39a879" aria-label="Green" aria-pressed="false"></button>
+        <button class="color-swatch" type="button" data-color="#3989d8" style="--swatch:#3989d8" aria-label="Blue" aria-pressed="false"></button>
+        <button class="color-swatch" type="button" data-color="#8664cf" style="--swatch:#8664cf" aria-label="Purple" aria-pressed="false"></button>
+        <button class="color-swatch" type="button" data-color="#e477a7" style="--swatch:#e477a7" aria-label="Pink" aria-pressed="false"></button>
+      </div>
+
+      <label class="custom-color" title="Custom color" aria-label="Choose custom color">
+        <input id="customColor" type="color" value="#20242c">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 8-8 8-8-8 8-8Z"/><path d="m8 15 8-8"/><path d="M5 19h14"/></svg>
+      </label>
+
+      <span class="divider" aria-hidden="true"></span>
+
+      <div class="brush-control" title="Brush size">
+        <span class="brush-preview" id="brushPreview" aria-hidden="true"></span>
+        <input id="brushSize" type="range" min="1" max="40" value="4" aria-label="Brush size">
+        <output id="sizeValue" for="brushSize">4</output>
+      </div>
+
+      <span class="divider" aria-hidden="true"></span>
+
+      <div class="tool-group" role="group" aria-label="History">
+        <button class="tool-button" id="undoBtn" type="button" aria-label="Undo" title="Undo (Ctrl+Z)" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h9a7 7 0 0 1 0 14h-1"/></svg>
+        </button>
+        <button class="tool-button" id="redoBtn" type="button" aria-label="Redo" title="Redo (Ctrl+Y)" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9h-9a7 7 0 0 0 0 14h1"/></svg>
+        </button>
+      </div>
+
+      <span class="toolbar-spacer"></span>
+
+      <button class="tool-button clear-button" id="clearBtn" type="button" aria-label="Clear canvas" title="Clear canvas">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"/></svg>
+      </button>
+      <button class="export-button" id="exportBtn" type="button" title="Export as PNG">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M5 17v3h14v-3"/></svg>
+        <span>Export</span>
+      </button>
     </header>
 
-    <section class="workspace" aria-label="Whiteboard workspace">
-      <aside class="toolbar" aria-label="Drawing tools">
-        <div class="tool-group">
-          <span class="tool-label">TOOLS</span>
-          <button class="tool-button active" id="penTool" type="button" aria-pressed="true" title="Pen (P)">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4.5-1L19 8.5a2.12 2.12 0 0 0-3-3L5.5 16 4 20Z"/><path d="m14.5 7.5 3 3"/></svg><span>Pen</span>
-          </button>
-          <button class="tool-button" id="eraserTool" type="button" aria-pressed="false" title="Eraser (E)">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 21-4-4a2 2 0 0 1 0-2.8L13.2 4a2 2 0 0 1 2.8 0l5 5a2 2 0 0 1 0 2.8L11 21H7Z"/><path d="m7 21 8-8"/></svg><span>Eraser</span>
-          </button>
-        </div>
-
-        <div class="tool-divider"></div>
-
-        <div class="tool-group">
-          <span class="tool-label">COLOR</span>
-          <div class="color-grid" id="colorGrid" role="group" aria-label="Brush color">
-            <button class="color-swatch selected" type="button" data-color="#20242c" style="--swatch:#20242c" aria-label="Black" aria-pressed="true"></button>
-            <button class="color-swatch" type="button" data-color="#e34b4b" style="--swatch:#e34b4b" aria-label="Red" aria-pressed="false"></button>
-            <button class="color-swatch" type="button" data-color="#ed9638" style="--swatch:#ed9638" aria-label="Orange" aria-pressed="false"></button>
-            <button class="color-swatch" type="button" data-color="#e3bd36" style="--swatch:#e3bd36" aria-label="Yellow" aria-pressed="false"></button>
-            <button class="color-swatch" type="button" data-color="#39a879" style="--swatch:#39a879" aria-label="Green" aria-pressed="false"></button>
-            <button class="color-swatch" type="button" data-color="#3989d8" style="--swatch:#3989d8" aria-label="Blue" aria-pressed="false"></button>
-            <button class="color-swatch" type="button" data-color="#8664cf" style="--swatch:#8664cf" aria-label="Purple" aria-pressed="false"></button>
-            <button class="color-swatch" type="button" data-color="#e477a7" style="--swatch:#e477a7" aria-label="Pink" aria-pressed="false"></button>
-          </div>
-          <label class="custom-color-label" for="customColor">Custom color <input id="customColor" type="color" value="#20242c"></label>
-        </div>
-
-        <div class="tool-divider"></div>
-
-        <div class="tool-group size-group">
-          <div class="label-row"><label class="tool-label" for="brushSize">BRUSH SIZE</label><output id="sizeValue" for="brushSize">4 px</output></div>
-          <input id="brushSize" type="range" min="1" max="40" value="4">
-          <div class="range-labels"><span>Fine</span><span>Thick</span></div>
-        </div>
-
-        <div class="tool-divider"></div>
-
-        <div class="tool-group history-group">
-          <span class="tool-label">HISTORY</span>
-          <div class="history-buttons">
-            <button class="icon-button" id="undoBtn" type="button" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h9a7 7 0 0 1 0 14h-1"/></svg>
-            </button>
-            <button class="icon-button" id="redoBtn" type="button" title="Redo (Ctrl+Y)" aria-label="Redo" disabled>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9h-9a7 7 0 0 0 0 14h1"/></svg>
-            </button>
-          </div>
-        </div>
-
-        <div class="toolbar-spacer"></div>
-        <button class="clear-button" id="clearBtn" type="button">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"/></svg>
-          <span>Clear board</span>
-        </button>
-      </aside>
-
-      <div class="canvas-area">
-        <div class="canvas-heading">
-          <div><h1>Your canvas</h1><p>Sketch it out. Figure it out.</p></div>
-          <span class="canvas-hint"><kbd>P</kbd> Pen <kbd>E</kbd> Eraser <kbd>Ctrl</kbd> + <kbd>Z</kbd> Undo</span>
-        </div>
-        <div class="canvas-frame" id="canvasFrame">
-          <canvas id="board" aria-label="Drawing canvas. Use your mouse, pen, or touch to draw." tabindex="0"></canvas>
-          <div class="empty-hint" id="emptyHint">
-            <span class="empty-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4.5-1L19 8.5a2.12 2.12 0 0 0-3-3L5.5 16 4 20Z"/><path d="m14.5 7.5 3 3"/></svg></span>
-            <strong>Start with an idea</strong>
-            <span>Pick a color and draw anywhere on the canvas.</span>
-          </div>
-        </div>
-        <footer class="canvas-footer"><span><span class="status-dot"></span> All changes stay in this session</span><span>Made for your ideas</span></footer>
+    <main class="workspace" aria-label="Drawing area">
+      <div class="canvas-frame" id="canvasFrame">
+        <canvas id="board" aria-label="Whiteboard drawing canvas" tabindex="0"></canvas>
       </div>
-    </section>
-  </main>
+    </main>
+  </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
   <div class="modal-backdrop" id="clearModal" hidden>
-    <section class="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalDescription">
-      <div class="modal-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"/></svg></div>
-      <h2 id="modalTitle">Clear your canvas?</h2>
-      <p id="modalDescription">This will remove everything you've drawn. You can undo this action afterwards.</p>
-      <div class="modal-actions"><button class="button button-secondary" id="cancelClear" type="button">Cancel</button><button class="button button-danger" id="confirmClear" type="button">Clear canvas</button></div>
+    <section class="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <h2 id="modalTitle">Clear canvas?</h2>
+      <div class="modal-actions">
+        <button class="modal-button" id="cancelClear" type="button">Cancel</button>
+        <button class="modal-button danger" id="confirmClear" type="button">Clear</button>
+      </div>
     </section>
   </div>
 </body>
