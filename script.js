@@ -421,7 +421,7 @@
   function insertRelationSymbol() {
     const symbol = '<=>';
     const scale = canvas.width / canvas.getBoundingClientRect().width;
-    const fontSize = Math.max(12, brushSize * 8) * scale;
+    const fontSize = brushSize * 8 * scale;
     ctx.save();
     ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = color;
