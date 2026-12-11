@@ -43,7 +43,7 @@
 
   function makeId() {
     return window.crypto && typeof window.crypto.randomUUID === 'function'
-      ? window.makeId()
+      ? window.crypto.randomUUID()
       : 'wb-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
   }
 
