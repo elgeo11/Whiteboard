@@ -130,6 +130,22 @@
     return Math.acos(clamp((ax * bx + ay * by) / (al * bl), -1, 1)) * 180 / Math.PI;
   }
 
+  function localTurnAngle(points, index, windowDistance) {
+    let before = index, travelled = 0;
+    while (before > 0 && travelled < windowDistance) {
+      travelled += distance(points[before], points[before - 1]);
+      before--;
+    }
+    let after = index;
+    travelled = 0;
+    while (after < points.length - 1 && travelled < windowDistance) {
+      travelled += distance(points[after], points[after + 1]);
+      after++;
+    }
+    if (before === index || after === index) return 0;
+    return turnAngle(points[before], points[index], points[after]);
+  }
+
   function fitSegments(originalPoints, brushSize) {
     const points = resample(denoiseForGeometry(originalPoints), Math.max(2, Math.min(4, brushSize * 0.35)));
     if (points.length < 7) return null;
@@ -146,9 +162,10 @@
       const corner = points[simplified[i]];
       const next = points[simplified[i + 1]];
       const before = distance(prev, corner), after = distance(corner, next);
-      const angle = turnAngle(prev, corner, next);
-      // Include ordinary handwriting corners (not only near-right angles).
-      if (angle >= 42 && before >= minLeg && after >= minLeg) cornerIndices.push(simplified[i]);
+      const angle = localTurnAngle(points, simplified[i], clamp(brushSize * 1.8, 12, 30));
+      // Measure the turn over a fixed physical distance. This separates a genuine
+      // corner in a handwritten 4 from a smooth U-shaped curve's broad chord angle.
+      if (angle >= 38 && before >= minLeg && after >= minLeg) cornerIndices.push(simplified[i]);
     }
     if (!cornerIndices.length) return null;
 
