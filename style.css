@@ -284,3 +284,28 @@ body.dark-mode .folder-card .small-button:focus-visible {
   background: #394555;
 }
 .small-button { transition: color .14s ease, background-color .14s ease, border-color .14s ease; }
+
+
+/* Magic Pen */
+.magic-pen-button { position:relative; }
+.magic-pen-button.active {
+  color:#7353bd;
+  border-color:#cfc1ef;
+  background:#f0ebfb;
+}
+.magic-pen-button.active::after {
+  position:absolute;
+  right:3px;
+  top:3px;
+  width:5px;
+  height:5px;
+  border-radius:50%;
+  background:#8b6bd0;
+  content:"";
+}
+body.dark-mode .magic-pen-button.active {
+  color:#d0baff;
+  border-color:#66518f;
+  background:#382e4c;
+}
+body.dark-mode .magic-pen-button.active::after { background:#c5a5ff; }
