@@ -222,3 +222,41 @@ body.dark-mode .theme-icon { transform:rotate(-25deg); }
  .folder-grid, .project-grid { grid-template-columns:repeat(auto-fill,minmax(155px,1fr)); gap:9px; }
  .project-grid.list-mode .project-preview { width:90px; }
 }
+
+/* Library spacing and folder card hierarchy */
+.folder-card {
+  display:flex;
+  align-items:center;
+  gap:15px;
+  min-height:104px;
+  padding:16px 17px;
+  border-radius:8px;
+  background:var(--card);
+  transition:border-color .16s ease, background-color .2s ease, transform .16s ease;
+}
+.folder-card:hover { background:var(--soft); }
+.folder-symbol {
+  flex:0 0 46px;
+  width:46px;
+  height:46px;
+  border-radius:10px;
+  color:#a9853e;
+  background:#f4eedf;
+}
+.folder-symbol svg { width:26px; height:26px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+.folder-meta { display:flex; flex:1 1 auto; flex-direction:column; gap:6px; min-width:0; }
+.folder-name { display:block; overflow:hidden; font-size:14px; line-height:1.25; }
+.folder-detail { display:block; font-size:11px; line-height:1.4; }
+.folder-actions { display:flex; flex:0 0 auto; flex-direction:column; align-items:flex-end; gap:2px; margin-left:8px; }
+.folder-actions .small-button { padding:5px 7px; }
+.project-card-tile { border-radius:7px; }
+.project-tile-info { display:flex; flex-direction:column; gap:5px; }
+.project-tile-name, .project-tile-meta { display:block; line-height:1.35; }
+.project-tile-actions { align-items:center; flex-wrap:wrap; }
+@media (max-width:560px) {
+ .folder-card { gap:10px; min-height:88px; padding:12px; }
+ .folder-symbol { flex-basis:38px; width:38px; height:38px; }
+ .folder-actions { margin-left:2px; }
+ .folder-actions .small-button { padding:4px; font-size:10px; }
+ .project-tile-actions { flex-direction:column; align-items:flex-end; }
+}
