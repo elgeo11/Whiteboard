@@ -1067,6 +1067,14 @@
       if (!clearModal.hidden) clearModal.hidden = true;
       return;
     }
+    // Both shortcuts open the existing clear confirmation, never erase immediately.
+    if (event.ctrlKey && event.altKey && ['d', 'c'].includes(event.key.toLowerCase())) {
+      if (!isEditable && !document.getElementById('editorView').hidden && saveModal.hidden && clearModal.hidden) {
+        event.preventDefault();
+        document.getElementById('clearBtn').click();
+      }
+      return;
+    }
     if (isEditable || event.altKey) return;
     if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === 'e') {
       event.preventDefault();
