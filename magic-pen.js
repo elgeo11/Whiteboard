@@ -118,7 +118,7 @@
       const incoming=distance(a,b), outgoing=distance(b,c);
       // A real corner must have a clear directional change and useful line
       // length on both sides. Gradual curves are not converted to polygons.
-      if(turn>=32 && incoming>=Math.max(22,brushSize*5) && outgoing>=Math.max(22,brushSize*5)) {
+      if(turn>=45 && incoming>=Math.max(22,brushSize*5) && outgoing>=Math.max(22,brushSize*5)) {
         corners.push(indices[i]);
       }
     }
