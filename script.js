@@ -13,6 +13,8 @@
   const eraserTool = document.getElementById('eraserTool');
   const magicPenToggle = document.getElementById('magicPenToggle');
   const numberToolToggle = document.getElementById('numberToolToggle');
+  const bucketTool = document.getElementById('bucketTool');
+  const letterToolToggle = document.getElementById('letterToolToggle');
   const customColor = document.getElementById('customColor');
   const toast = document.getElementById('toast');
   const clearModal = document.getElementById('clearModal');
@@ -41,6 +43,7 @@
   let lastCanvasPointer = null;
   let magicPenEnabled = false;
   let numberInputEnabled = false;
+  let letterInputEnabled = false;
   let activeStroke = null;
   let history = [];
   let historyIndex = -1;
@@ -178,6 +181,12 @@
 
   function setMagicPen(enabled) {
     magicPenEnabled = enabled;
+    if (enabled) {
+      magicPenToggle.classList.remove('activate-motion');
+      void magicPenToggle.offsetWidth;
+      magicPenToggle.classList.add('activate-motion');
+      magicPenToggle.addEventListener('animationend', () => magicPenToggle.classList.remove('activate-motion'), { once: true });
+    }
     magicPenToggle.classList.toggle('active', enabled);
     magicPenToggle.setAttribute('aria-pressed', String(enabled));
     magicPenToggle.setAttribute('aria-label', enabled ? 'Magic Pen on' : 'Magic Pen off');
@@ -190,11 +199,16 @@
   function setTool(nextTool) {
     tool = nextTool;
     const isPen = tool === 'pen';
+    const isEraser = tool === 'eraser';
+    const isBucket = tool === 'bucket';
     penTool.classList.toggle('active', isPen);
-    eraserTool.classList.toggle('active', !isPen);
+    eraserTool.classList.toggle('active', isEraser);
+    bucketTool.classList.toggle('active', isBucket);
     penTool.setAttribute('aria-pressed', String(isPen));
-    eraserTool.setAttribute('aria-pressed', String(!isPen));
-    canvas.classList.toggle('eraser-cursor', !isPen);
+    eraserTool.setAttribute('aria-pressed', String(isEraser));
+    bucketTool.setAttribute('aria-pressed', String(isBucket));
+    canvas.classList.toggle('eraser-cursor', isEraser);
+    canvas.classList.toggle('bucket-cursor', isBucket);
     updateBrushPreview();
   }
 
@@ -325,9 +339,61 @@
     }
   }
 
+  function fillBucket(point) {
+    const width = canvas.width, height = canvas.height;
+    const startX = Math.max(0, Math.min(width - 1, Math.floor(point.x)));
+    const startY = Math.max(0, Math.min(height - 1, Math.floor(point.y)));
+    let imageData;
+    try { imageData = ctx.getImageData(0, 0, width, height); }
+    catch { showToast('Bucket fill is unavailable for this canvas'); return; }
+    const pixels = imageData.data;
+    const seedIndex = (startY * width + startX) * 4;
+    const target = [pixels[seedIndex], pixels[seedIndex + 1], pixels[seedIndex + 2]];
+    const hex = color.slice(1);
+    const replacement = [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4, 6), 16)];
+    if (target.every((channel, i) => Math.abs(channel - replacement[i]) <= 1)) return;
+    const tolerance = 26;
+    const matches = index => Math.abs(pixels[index] - target[0]) <= tolerance &&
+      Math.abs(pixels[index + 1] - target[1]) <= tolerance &&
+      Math.abs(pixels[index + 2] - target[2]) <= tolerance;
+    const stack = new Int32Array(width * height);
+    let stackSize = 0, changed = false;
+    stack[stackSize++] = startY * width + startX;
+    while (stackSize) {
+      const seed = stack[--stackSize];
+      const y = Math.floor(seed / width);
+      let x = seed - y * width;
+      let index = (y * width + x) * 4;
+      if (!matches(index)) continue;
+      while (x > 0 && matches(index - 4)) { x--; index -= 4; }
+      let spanUp = false, spanDown = false;
+      for (; x < width && matches(index); x++, index += 4) {
+        pixels[index] = replacement[0]; pixels[index + 1] = replacement[1];
+        pixels[index + 2] = replacement[2]; pixels[index + 3] = 255;
+        changed = true;
+        if (y > 0) {
+          const up = index - width * 4;
+          if (matches(up)) { if (!spanUp) { stack[stackSize++] = (y - 1) * width + x; spanUp = true; } }
+          else spanUp = false;
+        }
+        if (y < height - 1) {
+          const down = index + width * 4;
+          if (matches(down)) { if (!spanDown) { stack[stackSize++] = (y + 1) * width + x; spanDown = true; } }
+          else spanDown = false;
+        }
+      }
+    }
+    if (changed) {
+      ctx.putImageData(imageData, 0, 0);
+      saveHistory();
+      showToast('Area filled');
+    }
+  }
+
   function startDrawing(event) {
     if (event.button !== undefined && event.button !== 0) return;
     event.preventDefault();
+    if (tool === 'bucket') { fillBucket(getCanvasPoint(event)); return; }
     snapshotRenderId++;
     canvas.setPointerCapture(event.pointerId);
     drawing = true;
@@ -436,7 +502,7 @@
     saveHistory();
     showToast('Inserted <=>');
   }
-  function insertNumber(value) {
+  function insertCanvasText(value) {
     const scale = canvas.width / canvas.getBoundingClientRect().width;
     const fontSize = brushSize * 8 * scale;
     const point = lastCanvasPointer || { x: canvas.width / 2, y: canvas.height / 2 };
@@ -451,6 +517,8 @@
     saveHistory();
     showToast('Inserted ' + value);
   }
+  function insertNumber(value) { insertCanvasText(value); }
+  function insertLetter(value) { insertCanvasText(value); }
 
   function exportPNG() {
     const link = document.createElement('a');
@@ -1042,6 +1110,15 @@
       : 'Number input off';
     showToast(numberInputEnabled ? 'Number input enabled' : 'Number input disabled');
   });
+  letterToolToggle.addEventListener('click', () => {
+    letterInputEnabled = !letterInputEnabled;
+    letterToolToggle.classList.toggle('active', letterInputEnabled);
+    letterToolToggle.setAttribute('aria-pressed', String(letterInputEnabled));
+    letterToolToggle.setAttribute('aria-label', letterInputEnabled ? 'Letter input on' : 'Letter input off');
+    letterToolToggle.title = letterInputEnabled ? 'Letter input on: press A–Z to insert at the cursor' : 'Letter input off';
+    showToast(letterInputEnabled ? 'Letter input enabled' : 'Letter input disabled');
+  });
+  bucketTool.addEventListener('click', () => setTool(tool === 'bucket' ? 'pen' : 'bucket'));
   document.getElementById('colorGrid').addEventListener('click', (event) => {
     const swatch = event.target.closest('.color-swatch');
     if (swatch) setColor(swatch.dataset.color);
@@ -1104,12 +1181,19 @@
       return;
     }
     if (isEditable || event.altKey) return;
-    if (numberInputEnabled && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
-        /^[1-9]$/.test(event.key) &&
-        !document.getElementById('editorView').hidden && saveModal.hidden && clearModal.hidden) {
-      event.preventDefault();
-      insertNumber(event.key);
-      return;
+    const canvasFocused = !document.getElementById('editorView').hidden && saveModal.hidden && clearModal.hidden;
+    if (canvasFocused && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      const numericCharacter = event.key.length === 1 && '0123456789+-*/=().,%^!<>:[]{}'.includes(event.key);
+      if (numberInputEnabled && numericCharacter) {
+        event.preventDefault();
+        insertNumber(event.key);
+        return;
+      }
+      if (letterInputEnabled && /^[a-z]$/i.test(event.key)) {
+        event.preventDefault();
+        insertLetter(event.key);
+        return;
+      }
     }
     if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === 'e') {
       event.preventDefault();
