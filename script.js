@@ -1158,32 +1158,66 @@
   canvas.addEventListener('pointercancel', stopDrawing);
   canvas.addEventListener('lostpointercapture', event => { if (drawing) stopDrawing(event); });
 
+  // Capture shortcuts before browser/page handlers so Ctrl+Shift+E and Ctrl+Z
+  // work consistently even when a toolbar button or range control has focus.
   document.addEventListener('keydown', (event) => {
     const target = event.target;
-    // Keep shortcuts available while toolbar controls such as the brush-size range
-    // have focus. Only suppress them while the user is editing text.
     const isTextInput = target instanceof HTMLInputElement &&
       ['text', 'search', 'email', 'password', 'number', 'url', 'tel'].includes(target.type);
     const isEditable = isTextInput ||
       target instanceof HTMLTextAreaElement ||
       (target instanceof HTMLElement && target.isContentEditable);
-    if (event.key === 'Escape') {
+    const editorVisible = !document.getElementById('editorView').hidden;
+    const modalOpen = !saveModal.hidden || !clearModal.hidden;
+    const key = (event.key || '').toLowerCase();
+    const code = event.code || '';
+
+    if (key === 'escape' || code === 'Escape') {
       if (!saveModal.hidden) saveModal.hidden = true;
       if (!clearModal.hidden) clearModal.hidden = true;
       return;
     }
-    // Both shortcuts open the existing clear confirmation, never erase immediately.
-    if (event.ctrlKey && event.altKey && ['d', 'c'].includes(event.key.toLowerCase())) {
-      if (!isEditable && !document.getElementById('editorView').hidden && saveModal.hidden && clearModal.hidden) {
-        event.preventDefault();
-        document.getElementById('clearBtn').click();
-      }
+
+    // Do not steal normal text-editing shortcuts from inputs or dialogs.
+    if (isEditable || !editorVisible || modalOpen) return;
+
+    if (event.ctrlKey && event.altKey && ['d', 'c'].includes(key)) {
+      event.preventDefault();
+      event.stopPropagation();
+      document.getElementById('clearBtn').click();
       return;
     }
-    if (isEditable || event.altKey) return;
-    const canvasFocused = !document.getElementById('editorView').hidden && saveModal.hidden && clearModal.hidden;
-    if (canvasFocused && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      const numericCharacter = event.key.length === 1 && !/[a-z]/i.test(event.key) && event.key.trim() !== '';
+
+    // Use physical key codes as a fallback: some keyboard layouts report
+    // different event.key values for the same physical shortcut.
+    if (event.ctrlKey && event.shiftKey && (key === 'e' || code === 'KeyE')) {
+      event.preventDefault();
+      event.stopPropagation();
+      insertRelationSymbol();
+      return;
+    }
+
+    if ((event.ctrlKey || event.metaKey) && (key === 'z' || code === 'KeyZ')) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.shiftKey) redo();
+      else undo();
+      return;
+    }
+
+    if ((event.ctrlKey || event.metaKey) && (key === 'y' || code === 'KeyY')) {
+      event.preventDefault();
+      event.stopPropagation();
+      redo();
+      return;
+    }
+
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+
+    const canvasFocused = editorVisible && !modalOpen;
+    if (canvasFocused) {
+      const pressedCharacter = key.length === 1 ? key : '';
+      const numericCharacter = pressedCharacter !== '' && !/[a-z]/i.test(pressedCharacter) && pressedCharacter.trim() !== '';
       if (numberInputEnabled && numericCharacter) {
         event.preventDefault();
         insertNumber(event.key);
@@ -1195,23 +1229,10 @@
         return;
       }
     }
-    if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === 'e') {
-      event.preventDefault();
-      if (!document.getElementById('editorView').hidden && saveModal.hidden && clearModal.hidden) insertRelationSymbol();
-      return;
-    }
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
-      event.preventDefault();
-      event.shiftKey ? redo() : undo();
-    } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'y') {
-      event.preventDefault();
-      redo();
-    } else if (event.key.toLowerCase() === 'p') {
-      setTool('pen');
-    } else if (event.key.toLowerCase() === 'e') {
-      setTool('eraser');
-    }
-  });
+
+    if (key === 'p' || code === 'KeyP') setTool('pen');
+    else if (key === 'e' || code === 'KeyE') setTool('eraser');
+  }, true);
 
   if ('ResizeObserver' in window) {
     const observer = new ResizeObserver(() => {
