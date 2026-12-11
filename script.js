@@ -1055,13 +1055,19 @@
 
   document.addEventListener('keydown', (event) => {
     const target = event.target;
-    const typing = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
+    // Keep shortcuts available while toolbar controls such as the brush-size range
+    // have focus. Only suppress them while the user is editing text.
+    const isTextInput = target instanceof HTMLInputElement &&
+      ['text', 'search', 'email', 'password', 'number', 'url', 'tel'].includes(target.type);
+    const isEditable = isTextInput ||
+      target instanceof HTMLTextAreaElement ||
+      (target instanceof HTMLElement && target.isContentEditable);
     if (event.key === 'Escape') {
       if (!saveModal.hidden) saveModal.hidden = true;
       if (!clearModal.hidden) clearModal.hidden = true;
       return;
     }
-    if (typing || event.altKey) return;
+    if (isEditable || event.altKey) return;
     if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === 'e') {
       event.preventDefault();
       if (!document.getElementById('editorView').hidden && saveModal.hidden && clearModal.hidden) insertRelationSymbol();
