@@ -309,3 +309,22 @@ body.dark-mode .magic-pen-button.active {
   background:#382e4c;
 }
 body.dark-mode .magic-pen-button.active::after { background:#c5a5ff; }
+
+
+/* Number insertion tool */
+.number-tool-button {
+  width: 32px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: -.5px;
+}
+.number-tool-button.active {
+  color: #286d9c;
+  border-color: #b9d8e9;
+  background: #eaf5fb;
+}
+body.dark-mode .number-tool-button.active {
+  color: #a9ddf7;
+  border-color: #426d86;
+  background: #263d4b;
+}
