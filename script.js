@@ -41,6 +41,12 @@
   let currentFileName = 'Untitled';
   let dirty = false;
 
+  function makeId() {
+    return window.crypto && typeof window.crypto.randomUUID === 'function'
+      ? window.makeId()
+      : 'wb-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+  }
+
   function showToast(message) {
     toast.textContent = message;
     toast.classList.add('visible');
@@ -458,7 +464,7 @@
       projectRequest.onsuccess = () => {
         let project = projectRequest.result;
         if (!project) {
-          project = { id: crypto.randomUUID(), name: cleanProject, createdAt: now, updatedAt: now };
+          project = { id: makeId(), name: cleanProject, createdAt: now, updatedAt: now };
           projects.add(project);
         } else {
           project.updatedAt = now;
@@ -470,7 +476,7 @@
         fileRequest.onsuccess = () => {
           let file = fileRequest.result;
           if (!file) {
-            file = { id: crypto.randomUUID(), projectId: savedProjectId, name: cleanFile, dataUrl, createdAt: now, updatedAt: now };
+            file = { id: makeId(), projectId: savedProjectId, name: cleanFile, dataUrl, createdAt: now, updatedAt: now };
           } else {
             file.dataUrl = dataUrl;
             file.updatedAt = now;
@@ -521,19 +527,26 @@
     const nextName = window.prompt('Project name', project.name);
     if (nextName === null || !nextName.trim() || nextName.trim() === project.name) return;
     try {
-      await dbRequest('projects', 'readwrite', store => {
+      const db = await openDatabase();
+      await new Promise((resolve, reject) => {
+        const transaction = db.transaction('projects', 'readwrite');
+        const store = transaction.objectStore('projects');
         const request = store.get(project.id);
         request.onsuccess = () => {
           const updated = request.result;
+          if (!updated) {
+            transaction.abort();
+            return;
+          }
           updated.name = nextName.trim();
           updated.updatedAt = Date.now();
           store.put(updated);
         };
-        return request;
+        transaction.oncomplete = resolve;
+        transaction.onerror = () => reject(transaction.error || new Error('Could not rename project.'));
+        transaction.onabort = () => reject(transaction.error || new Error('Could not rename project.'));
       });
-      if (currentProjectId === project.id) {
-        currentProjectName = nextName.trim();
-      }
+      if (currentProjectId === project.id) currentProjectName = nextName.trim();
       showToast('Project renamed');
       renderLibrary();
     } catch (error) {
