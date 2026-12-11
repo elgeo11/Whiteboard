@@ -47,8 +47,10 @@
     const sorted = errors.slice().sort((a, b) => a - b);
     const rms = Math.sqrt(errors.reduce((sum, value) => sum + value * value, 0) / errors.length);
     const p90 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.90))];
-    const pathLength = points.reduce((sum, p, i) => sum + (i ? distance(points[i - 1], p) : 0), 0);
-    const directness = pathLength ? distance(first, last) / pathLength : 0;
+    // Measure path length after resampling. Raw pointer samples contain tiny
+    // high-frequency tremors which should not make a straight stroke look indirect.
+    const pathLength = samples.reduce((sum, p, i) => sum + (i ? distance(samples[i - 1], p) : 0), 0);
+    const directness = pathLength ? distance(samples[0], samples[samples.length - 1]) / pathLength : 0;
 
     // Average a few endpoint samples to avoid a single noisy first/last pointer event.
     const edgeCount = Math.max(1, Math.min(4, Math.floor(points.length * 0.12)));
@@ -74,8 +76,8 @@
       if (fit.rms > tolerance * 0.9 || fit.p90 > tolerance * 1.55 || fit.directness < 0.68) return null;
     } else {
       // Whole-stroke straightening is intentionally stricter so real arcs remain arcs.
-      const rmsLimit = Math.max(brushSize * 1.15, Math.min(5.5, fit.length * 0.018));
-      const p90Limit = Math.max(brushSize * 2.0, Math.min(9, fit.length * 0.035));
+      const rmsLimit = Math.max(brushSize * 0.30, Math.min(5.5, fit.length * 0.014));
+      const p90Limit = Math.max(brushSize * 0.55, Math.min(9, fit.length * 0.028));
       if (fit.rms > rmsLimit || fit.p90 > p90Limit || fit.directness < 0.87) return null;
     }
     return fit;
