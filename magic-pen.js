@@ -86,8 +86,10 @@
 
     if (mode === 'segment') {
       // A segment can include a slightly rounded hand-drawn corner at either end.
-      const tolerance = Math.max(4.5, Math.min(12, brushSize * 0.55, fit.length * 0.06));
-      if (fit.rms > tolerance * 0.9 || fit.p90 > tolerance * 1.55 || fit.directness < 0.68) return null;
+      // Keep each candidate leg genuinely straight. This rejects a smooth arc
+      // that could otherwise be approximated by two long chords.
+      const tolerance = Math.max(2.5, Math.min(4.5, fit.length * 0.02));
+      if (fit.rms > tolerance * 0.9 || fit.p90 > tolerance || fit.directness < 0.68) return null;
     } else {
       // Whole-stroke straightening is intentionally stricter so real arcs remain arcs.
       const rmsLimit = Math.max(2.2, Math.min(5.5, fit.length * 0.014));
