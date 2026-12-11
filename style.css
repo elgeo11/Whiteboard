@@ -74,9 +74,9 @@ button { -webkit-tap-highlight-color: transparent; }
 .custom-color { position: relative; display: grid; flex: 0 0 29px; place-items: center; width: 29px; height: 30px; overflow: hidden; border: 1px solid #e1e4e8; border-radius: 4px; color: #555d67; background: #fff; cursor: pointer; }
 .custom-color svg { width: 17px; height: 17px; }
 .custom-color input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-.brush-control { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; width: 135px; padding: 0 3px; }
+.brush-control { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; width: 178px; padding: 0 3px; }
 .brush-preview { display: block; flex: 0 0 auto; width: 7px; height: 7px; max-width: 18px; max-height: 18px; border-radius: 50%; background: var(--ink); }
-#brushSize { width: 87px; height: 4px; margin: 0; accent-color: #5a626e; cursor: pointer; }
+#brushSize { width: 130.5px; height: 4px; margin: 0; accent-color: #5a626e; cursor: pointer; }
 #sizeValue { min-width: 17px; color: var(--muted); font-size: 11px; text-align: right; font-variant-numeric: tabular-nums; }
 .toolbar-spacer { flex: 1 1 auto; min-width: 5px; }
 .clear-button:hover { color: var(--danger); border-color: #edd4d4 !important; background: #fff8f8 !important; }
@@ -136,8 +136,8 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
   .workspace { padding: 6px; }
   .colors { gap: 5px; }
   .color-swatch { flex-basis: 18px; width: 18px; height: 18px; }
-  .brush-control { width: 112px; gap: 6px; }
-  #brushSize { width: 70px; }
+  .brush-control { width: 147px; gap: 6px; }
+  #brushSize { width: 105px; }
   .library-view { padding: 20px 12px; }
   .file-row { gap: 8px; padding: 8px; }
 }
@@ -146,8 +146,8 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
   .tool-button { flex-basis: 30px; width: 30px; height: 31px; }
   .colors { gap: 4px; }
   .color-swatch { flex-basis: 17px; width: 17px; height: 17px; }
-  .brush-control { width: 100px; }
-  #brushSize { width: 62px; }
+  .brush-control { width: 131px; }
+  #brushSize { width: 93px; }
   .project-actions { gap: 0; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; } }
