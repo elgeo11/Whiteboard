@@ -169,7 +169,20 @@
     }
     if (!cornerIndices.length) return null;
 
-    const anchors = [0, ...cornerIndices, points.length - 1];
+    // A hand-drawn corner is often rounded, producing two nearby candidate
+    // vertices. Merge each tight cluster into one stable corner anchor.
+    const mergedCorners = [];
+    const clusterGap = Math.max(20, brushSize * 1.5);
+    for (const index of cornerIndices) {
+      const previous = mergedCorners[mergedCorners.length - 1];
+      if (previous !== undefined && distance(points[previous], points[index]) < clusterGap) {
+        mergedCorners[mergedCorners.length - 1] = Math.round((previous + index) / 2);
+      } else {
+        mergedCorners.push(index);
+      }
+    }
+
+    const anchors = [0, ...mergedCorners, points.length - 1];
     if (anchors.length > 6) return null; // Avoid converting busy handwriting into a polygon.
 
     const segments = [];
