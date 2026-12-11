@@ -139,7 +139,7 @@
     const simplified = simplifyIndices(points, epsilon);
     if (simplified.length < 3) return null;
 
-    const minLeg = Math.max(14, Math.min(34, brushSize * 1.8));
+    const minLeg = Math.max(8, Math.min(18, brushSize * 0.65));
     const cornerIndices = [];
     for (let i = 1; i < simplified.length - 1; i++) {
       const prev = points[simplified[i - 1]];
