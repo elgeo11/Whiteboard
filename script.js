@@ -48,6 +48,7 @@
     penTool.setAttribute('aria-pressed', String(isPen));
     eraserTool.setAttribute('aria-pressed', String(!isPen));
     canvas.classList.toggle('eraser-cursor', !isPen);
+    updateBrushPreview();
   }
 
   function setColor(nextColor) {
@@ -132,6 +133,7 @@
   }
 
   function resizeCanvas(preserve = true) {
+    snapshotRenderId++;
     const rect = frame.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
 
@@ -164,6 +166,7 @@
   function startDrawing(event) {
     if (event.button !== undefined && event.button !== 0) return;
     event.preventDefault();
+    snapshotRenderId++;
     canvas.setPointerCapture(event.pointerId);
     drawing = true;
     lastPoint = getCanvasPoint(event);
@@ -210,6 +213,7 @@
   }
 
   function clearCanvas() {
+    snapshotRenderId++;
     paintBackground();
     saveHistory();
     showToast('Canvas cleared');
