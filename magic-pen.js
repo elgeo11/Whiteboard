@@ -82,7 +82,7 @@
 
   function fitLine(points, brushSize, mode = 'whole') {
     const fit = lineStatistics(points);
-    if (!fit || fit.length < Math.max(18, Math.min(40, brushSize * 2))) return null;
+    if (!fit || fit.length < 18) return null;
 
     if (mode === 'segment') {
       // A segment can include a slightly rounded hand-drawn corner at either end.
@@ -149,22 +149,22 @@
   }
 
   function fitSegments(originalPoints, brushSize) {
-    const points = resample(denoiseForGeometry(originalPoints), Math.max(2, Math.min(4, brushSize * 0.35)));
+    const points = resample(denoiseForGeometry(originalPoints), 2.5);
     if (points.length < 7) return null;
 
     // RDP removes hand jitter but retains the corners of a handwritten 4, 7, etc.
-    const epsilon = clamp(brushSize * 0.95, 3, 10);
+    const epsilon = 4.5;
     const simplified = simplifyIndices(points, epsilon);
     if (simplified.length < 3) return null;
 
-    const minLeg = Math.max(8, Math.min(18, brushSize * 0.65));
+    const minLeg = 10;
     const cornerIndices = [];
     for (let i = 1; i < simplified.length - 1; i++) {
       const prev = points[simplified[i - 1]];
       const corner = points[simplified[i]];
       const next = points[simplified[i + 1]];
       const before = distance(prev, corner), after = distance(corner, next);
-      const angle = localTurnAngle(points, simplified[i], clamp(brushSize * 1.8, 12, 30));
+      const angle = localTurnAngle(points, simplified[i], 18);
       // Measure the turn over a fixed physical distance. This separates a genuine
       // corner in a handwritten 4 from a smooth U-shaped curve's broad chord angle.
       if (angle >= 38 && before >= minLeg && after >= minLeg) cornerIndices.push(simplified[i]);
@@ -174,7 +174,7 @@
     // A hand-drawn corner is often rounded. RDP may place one vertex at
     // the beginning of the round and the angle detector another at its end.
     // Include nearby simplified vertices, then use the centre of that cluster.
-    const clusterGap = Math.max(20, brushSize * 1.5);
+    const clusterGap = 22;
     const cornerSet = new Set(cornerIndices);
     for (const index of cornerIndices) {
       const position = simplified.indexOf(index);
