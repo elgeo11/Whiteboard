@@ -70,6 +70,88 @@
     return {start,end,length,rms,maxError,p95Error,tolerance};
   }
 
+  function perpendicularDistance(point, start, end) {
+    const dx=end.x-start.x, dy=end.y-start.y;
+    const length=Math.hypot(dx,dy);
+    if(!length) return distance(point,start);
+    return Math.abs(dy*point.x-dx*point.y+end.x*start.y-end.y*start.x)/length;
+  }
+
+  // Ramer-Douglas-Peucker simplification keeps genuine corners while removing
+  // the small zig-zags caused by hand movement and pointer sampling.
+  function simplifyIndices(points, epsilon) {
+    const keep=new Set([0,points.length-1]);
+    function simplify(first,last) {
+      let best=epsilon, bestIndex=-1;
+      for(let i=first+1;i<last;i++) {
+        const error=perpendicularDistance(points[i],points[first],points[last]);
+        if(error>best) { best=error; bestIndex=i; }
+      }
+      if(bestIndex!==-1) {
+        keep.add(bestIndex);
+        simplify(first,bestIndex);
+        simplify(bestIndex,last);
+      }
+    }
+    simplify(0,points.length-1);
+    return [...keep].sort((a,b)=>a-b);
+  }
+
+  function cornerTurn(a,b,c) {
+    const v1={x:b.x-a.x,y:b.y-a.y};
+    const v2={x:c.x-b.x,y:c.y-b.y};
+    const l1=Math.hypot(v1.x,v1.y), l2=Math.hypot(v2.x,v2.y);
+    if(!l1||!l2) return 0;
+    const cosine=Math.max(-1,Math.min(1,(v1.x*v2.x+v1.y*v2.y)/(l1*l2)));
+    return Math.acos(cosine)*180/Math.PI;
+  }
+
+  function fitSegments(points, brushSize) {
+    if(points.length<5) return null;
+    const epsilon=Math.max(4,Math.min(11,brushSize*1.8));
+    const indices=simplifyIndices(points,epsilon);
+    if(indices.length<3) return null;
+    const corners=[];
+    for(let i=1;i<indices.length-1;i++) {
+      const a=points[indices[i-1]], b=points[indices[i]], c=points[indices[i+1]];
+      const turn=cornerTurn(a,b,c);
+      const incoming=distance(a,b), outgoing=distance(b,c);
+      // A real corner must have a clear directional change and useful line
+      // length on both sides. Gradual curves are not converted to polygons.
+      if(turn>=32 && incoming>=Math.max(22,brushSize*5) && outgoing>=Math.max(22,brushSize*5)) {
+        corners.push(indices[i]);
+      }
+    }
+    if(!corners.length) return null;
+    const anchors=[0,...corners,points.length-1];
+    const segments=[];
+    for(let i=1;i<anchors.length;i++) {
+      const first=anchors[i-1], last=anchors[i];
+      const section=points.slice(first,last+1);
+      if(section.length<2 || distance(section[0],section[section.length-1])<Math.max(22,brushSize*5)) return null;
+      const fitted=fitLine(section,brushSize);
+      // Each side of the corner must independently be line-like.
+      if(!fitted) return null;
+      segments.push({start:section[0],end:section[section.length-1]});
+    }
+    return segments;
+  }
+
+  function drawSegments(ctx, canvas, stroke, segments) {
+    const scale=canvas.width/canvas.getBoundingClientRect().width;
+    ctx.save();
+    ctx.globalCompositeOperation='source-over';
+    ctx.strokeStyle=stroke.color;
+    ctx.lineWidth=stroke.size*scale;
+    ctx.lineCap='round';
+    ctx.lineJoin='round';
+    ctx.beginPath();
+    ctx.moveTo(segments[0].start.x,segments[0].start.y);
+    for(const segment of segments) ctx.lineTo(segment.end.x,segment.end.y);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function drawLine(ctx, canvas, stroke, line) {
     const scale=canvas.width/canvas.getBoundingClientRect().width;
     ctx.save();
@@ -120,9 +202,17 @@
   function draw(stroke, ctx, canvas) {
     if (!stroke || !stroke.points || !stroke.points.length) return;
     const line=fitLine(stroke.points,stroke.size);
-    if(line) drawLine(ctx,canvas,stroke,line);
-    else drawSmooth(ctx,canvas,stroke);
+    if(line) {
+      drawLine(ctx,canvas,stroke,line);
+      return;
+    }
+    const segments=fitSegments(stroke.points,stroke.size);
+    if(segments) {
+      drawSegments(ctx,canvas,stroke,segments);
+      return;
+    }
+    drawSmooth(ctx,canvas,stroke);
   }
 
-  window.MagicPenEnhancer = Object.freeze({draw, fitLine});
+  window.MagicPenEnhancer = Object.freeze({draw, fitLine, fitSegments});
 })();
