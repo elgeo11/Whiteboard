@@ -12,6 +12,7 @@
   const penTool = document.getElementById('penTool');
   const eraserTool = document.getElementById('eraserTool');
   const magicPenToggle = document.getElementById('magicPenToggle');
+  const numberToolToggle = document.getElementById('numberToolToggle');
   const customColor = document.getElementById('customColor');
   const toast = document.getElementById('toast');
   const clearModal = document.getElementById('clearModal');
@@ -39,6 +40,7 @@
   let lastPoint = null;
   let lastCanvasPointer = null;
   let magicPenEnabled = false;
+  let numberInputEnabled = false;
   let activeStroke = null;
   let history = [];
   let historyIndex = -1;
@@ -434,6 +436,22 @@
     saveHistory();
     showToast('Inserted <=>');
   }
+  function insertNumber(value) {
+    const scale = canvas.width / canvas.getBoundingClientRect().width;
+    const fontSize = brushSize * 8 * scale;
+    const point = lastCanvasPointer || { x: canvas.width / 2, y: canvas.height / 2 };
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = color;
+    ctx.font = '500 ' + fontSize + 'px Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(value), point.x, point.y);
+    ctx.restore();
+    saveHistory();
+    showToast('Inserted ' + value);
+  }
+
   function exportPNG() {
     const link = document.createElement('a');
     link.download = (currentFileName || 'whiteboard').replace(/[^a-z0-9-_ ]/gi, '').trim() + '.png';
@@ -1014,6 +1032,16 @@
   penTool.addEventListener('click', () => setTool('pen'));
   eraserTool.addEventListener('click', () => setTool('eraser'));
   magicPenToggle.addEventListener('click', () => setMagicPen(!magicPenEnabled));
+  numberToolToggle.addEventListener('click', () => {
+    numberInputEnabled = !numberInputEnabled;
+    numberToolToggle.classList.toggle('active', numberInputEnabled);
+    numberToolToggle.setAttribute('aria-pressed', String(numberInputEnabled));
+    numberToolToggle.setAttribute('aria-label', numberInputEnabled ? 'Number input on' : 'Number input off');
+    numberToolToggle.title = numberInputEnabled
+      ? 'Number input on: press keys 1–9 to insert at the cursor'
+      : 'Number input off';
+    showToast(numberInputEnabled ? 'Number input enabled' : 'Number input disabled');
+  });
   document.getElementById('colorGrid').addEventListener('click', (event) => {
     const swatch = event.target.closest('.color-swatch');
     if (swatch) setColor(swatch.dataset.color);
@@ -1076,6 +1104,13 @@
       return;
     }
     if (isEditable || event.altKey) return;
+    if (numberInputEnabled && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
+        /^[1-9]$/.test(event.key) &&
+        !document.getElementById('editorView').hidden && saveModal.hidden && clearModal.hidden) {
+      event.preventDefault();
+      insertNumber(event.key);
+      return;
+    }
     if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === 'e') {
       event.preventDefault();
       if (!document.getElementById('editorView').hidden && saveModal.hidden && clearModal.hidden) insertRelationSymbol();
