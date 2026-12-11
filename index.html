@@ -17,6 +17,7 @@
         <button class="page-tab active" id="canvasTab" type="button" aria-selected="true">Canvas</button>
         <button class="page-tab" id="libraryTab" type="button" aria-selected="false">Library</button>
       </nav>
+      <div class="appbar-tools"><button class="theme-toggle" id="themeToggle" type="button" aria-label="Switch to dark mode" title="Toggle dark mode"><span class="theme-icon" aria-hidden="true">☾</span></button></div>
       <div class="app-actions" id="editorActions">
         <span class="current-file" id="currentFile">Untitled</span>
         <button class="action-button" id="newBtn" type="button">New</button>
@@ -93,11 +94,21 @@
 
     <main class="library-view" id="libraryView" hidden>
       <div class="library-heading">
-        <div><h1>Library</h1><span id="libraryCount">No saved files</span></div>
-        <button class="action-button primary" id="createProjectBtn" type="button">New project</button>
+        <div class="library-title-group">
+          <button class="back-button" id="libraryBack" type="button" hidden>← Back</button>
+          <div><h1 id="libraryTitle">Folders</h1><span id="libraryCount">No folders yet</span></div>
+        </div>
+        <div class="library-heading-actions">
+          <div id="projectViewControls" class="view-controls" hidden>
+            <label class="sort-control">Sort <select id="projectSort"><option value="updated">Recently updated</option><option value="name">Name A–Z</option><option value="created">Oldest first</option></select></label>
+            <button class="view-button active" id="gridViewBtn" type="button" aria-label="Grid view" title="Grid view">▦</button>
+            <button class="view-button" id="listViewBtn" type="button" aria-label="List view" title="List view">☷</button>
+          </div>
+          <button class="action-button primary" id="createProjectBtn" type="button">New project</button>
+        </div>
       </div>
       <div class="project-list" id="projectList"></div>
-      <div class="library-empty" id="libraryEmpty" hidden>No saved projects yet.</div>
+      <div class="library-empty" id="libraryEmpty" hidden></div>
     </main>
   </div>
 
@@ -106,8 +117,10 @@
   <div class="modal-backdrop" id="saveModal" hidden>
     <form class="dialog" id="saveForm">
       <h2>Save drawing</h2>
-      <label for="projectName">Project</label>
+      <label for="projectName">Project name</label>
       <input id="projectName" name="projectName" maxlength="60" required placeholder="Project name">
+      <label for="saveFolder">Save to:</label>
+      <select id="saveFolder" name="saveFolder" required></select>
       <label for="fileName">File name</label>
       <input id="fileName" name="fileName" maxlength="60" required placeholder="Drawing name">
       <div class="dialog-actions">
