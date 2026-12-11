@@ -535,6 +535,7 @@
             if (latest) openFile(latest.id);
             else showToast('This project has no saved drawing yet.');
           }),
+          makeButton('Move', 'small-button', () => moveProject(project)),
           makeButton('Rename', 'small-button', () => renameProject(project)),
           makeButton('Delete', 'small-button danger', () => deleteProject(project))
         );
@@ -712,6 +713,45 @@
     }
   }
 
+  async function moveProject(project) {
+    try {
+      const folders = (await getAllFolders()).filter(folder => folder.id !== project.folderId)
+        .sort((a,b) => a.name.localeCompare(b.name));
+      if (!folders.length) {
+        showToast('Create another folder before moving this project.');
+        return;
+      }
+      const choices = folders.map((folder,index) => (index + 1) + '. ' + folder.name).join('\n');
+      const answer = window.prompt('Move "' + project.name + '" to which folder?\n\n' + choices + '\n\nEnter a number:');
+      if (answer === null || !answer.trim()) return;
+      const selected = folders[Number(answer) - 1];
+      if (!selected || !/^\\d+$/.test(answer.trim())) {
+        showToast('Choose a valid folder number.');
+        return;
+      }
+      const db = await openDatabase();
+      await new Promise((resolve,reject) => {
+        const tx = db.transaction('projects','readwrite');
+        const store = tx.objectStore('projects');
+        const request = store.get(project.id);
+        request.onsuccess = () => {
+          const item = request.result;
+          if (!item) { tx.abort(); return; }
+          item.folderId = selected.id;
+          item.updatedAt = Date.now();
+          store.put(item);
+        };
+        tx.oncomplete = resolve;
+        tx.onerror = tx.onabort = () => reject(tx.error || new Error('Could not move project.'));
+      });
+      if (currentProjectId === project.id) selectedFolderId = selected.id;
+      showToast('Project moved to ' + selected.name);
+      renderLibrary();
+    } catch (error) {
+      showToast(error.message || 'Could not move project.');
+    }
+  }
+
   async function renameProject(project) {
     const nextName = window.prompt('Project name', project.name);
     if (nextName === null || !nextName.trim() || nextName.trim() === project.name) return;
@@ -832,7 +872,36 @@
 
   document.getElementById('canvasTab').addEventListener('click', () => showPage('canvas'));
   document.getElementById('libraryTab').addEventListener('click', () => showPage('library'));
-  document.getElementById('saveBtn').addEventListener('click', openSaveDialog);
+  async function saveCurrentProject() {
+    if (!currentProjectId || !currentFileId) {
+      openSaveDialog();
+      return;
+    }
+    const saveButton = document.getElementById('saveBtn');
+    saveButton.disabled = true;
+    try {
+      const projects = await getAllProjects();
+      const project = projects.find(item => item.id === currentProjectId);
+      if (!project) {
+        currentProjectId = null;
+        currentFileId = null;
+        openSaveDialog();
+        return;
+      }
+      const saved = await saveCurrentFile(project.name, project.folderId);
+      currentProjectId = saved.projectId;
+      currentFileId = saved.fileId;
+      setCurrentNames(project.name, project.name);
+      setDirty(false);
+      showToast('Project updated');
+    } catch (error) {
+      showToast(error.message || 'Could not update this project.');
+    } finally {
+      saveButton.disabled = false;
+    }
+  }
+
+  document.getElementById('saveBtn').addEventListener('click', saveCurrentProject);
   document.getElementById('newBtn').addEventListener('click', newBoard);
   document.getElementById('createProjectBtn').addEventListener('click', createProject);
   libraryBack.addEventListener('click', () => {
