@@ -373,40 +373,21 @@
   }
 
   function drawSmoothedStroke(stroke) {
+    if (window.MagicPenEnhancer) {
+      window.MagicPenEnhancer.draw(stroke, ctx, canvas, BACKGROUND);
+      return;
+    }
+    // Safe fallback if the enhancement module is unavailable.
     const points = stroke.points;
     const scale = canvas.width / canvas.getBoundingClientRect().width;
     ctx.save();
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.strokeStyle = stroke.tool === 'eraser' ? BACKGROUND : stroke.color;
-    ctx.fillStyle = stroke.tool === 'eraser' ? BACKGROUND : stroke.color;
+    ctx.strokeStyle = stroke.color;
     ctx.lineWidth = stroke.size * scale;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-
-    if (points.length < 2) {
-      ctx.beginPath();
-      ctx.arc(points[0].x, points[0].y, stroke.size * scale / 2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-      return;
-    }
-
-    // Midpoint quadratic smoothing keeps the original stroke shape while removing small hand jitters.
     ctx.beginPath();
     ctx.moveTo(points[0].x, points[0].y);
-    if (points.length === 2) {
-      ctx.lineTo(points[1].x, points[1].y);
-    } else {
-      for (let i = 1; i < points.length - 1; i++) {
-        const midpoint = {
-          x: (points[i].x + points[i + 1].x) / 2,
-          y: (points[i].y + points[i + 1].y) / 2
-        };
-        ctx.quadraticCurveTo(points[i].x, points[i].y, midpoint.x, midpoint.y);
-      }
-      const last = points[points.length - 1];
-      ctx.lineTo(last.x, last.y);
-    }
+    for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
     ctx.stroke();
     ctx.restore();
   }
