@@ -82,16 +82,16 @@
 
   function fitLine(points, brushSize, mode = 'whole') {
     const fit = lineStatistics(points);
-    if (!fit || fit.length < Math.max(18, brushSize * 2.5)) return null;
+    if (!fit || fit.length < Math.max(18, Math.min(40, brushSize * 2))) return null;
 
     if (mode === 'segment') {
       // A segment can include a slightly rounded hand-drawn corner at either end.
-      const tolerance = Math.max(brushSize * 2.5, Math.min(12, fit.length * 0.045));
+      const tolerance = Math.max(4.5, Math.min(12, brushSize * 0.55, fit.length * 0.06));
       if (fit.rms > tolerance * 0.9 || fit.p90 > tolerance * 1.55 || fit.directness < 0.68) return null;
     } else {
       // Whole-stroke straightening is intentionally stricter so real arcs remain arcs.
-      const rmsLimit = Math.max(brushSize * 0.30, Math.min(5.5, fit.length * 0.014));
-      const p90Limit = Math.max(brushSize * 0.55, Math.min(9, fit.length * 0.028));
+      const rmsLimit = Math.max(2.2, Math.min(5.5, fit.length * 0.014));
+      const p90Limit = Math.max(3.5, Math.min(9, fit.length * 0.028));
       if (fit.rms > rmsLimit || fit.p90 > p90Limit || fit.directness < 0.87) return null;
     }
     return fit;
@@ -139,7 +139,7 @@
     const simplified = simplifyIndices(points, epsilon);
     if (simplified.length < 3) return null;
 
-    const minLeg = Math.max(14, brushSize * 1.8);
+    const minLeg = Math.max(14, Math.min(34, brushSize * 1.8));
     const cornerIndices = [];
     for (let i = 1; i < simplified.length - 1; i++) {
       const prev = points[simplified[i - 1]];
