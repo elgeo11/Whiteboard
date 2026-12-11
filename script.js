@@ -167,8 +167,8 @@
     drawing = true;
     lastPoint = getCanvasPoint(event);
     ctx.save();
-    ctx.globalCompositeOperation = tool === 'eraser' ? 'destination-out' : 'source-over';
-    ctx.strokeStyle = color;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = tool === 'eraser' ? BACKGROUND : color;
     ctx.fillStyle = tool === 'eraser' ? BACKGROUND : color;
     ctx.lineWidth = brushSize * (canvas.width / canvas.getBoundingClientRect().width);
     ctx.beginPath();
@@ -185,8 +185,8 @@
     event.preventDefault();
     const point = getCanvasPoint(event);
     ctx.save();
-    ctx.globalCompositeOperation = tool === 'eraser' ? 'destination-out' : 'source-over';
-    ctx.strokeStyle = color;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = tool === 'eraser' ? BACKGROUND : color;
     ctx.lineWidth = brushSize * (canvas.width / canvas.getBoundingClientRect().width);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
