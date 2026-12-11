@@ -17,7 +17,6 @@
   const saveModal = document.getElementById('saveModal');
   const saveForm = document.getElementById('saveForm');
   const projectNameInput = document.getElementById('projectName');
-  const fileNameInput = document.getElementById('fileName');
   const saveFolderSelect = document.getElementById('saveFolder');
   const libraryBack = document.getElementById('libraryBack');
   const libraryTitle = document.getElementById('libraryTitle');
@@ -49,7 +48,6 @@
   let currentFileName = 'Untitled';
   let dirty = false;
   let selectedFolderId = null;
-  let selectedProjectId = null;
   let projectView = 'grid';
 
   function makeId() {
@@ -436,7 +434,7 @@
     card.tabIndex = 0;
     const icon = document.createElement('span');
     icon.className = 'folder-symbol';
-    icon.textContent = '▰';
+    icon.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 9h18"/></svg>';
     const meta = document.createElement('span');
     meta.className = 'folder-meta';
     const name = document.createElement('span');
@@ -463,7 +461,6 @@
     card.append(icon, meta, actions);
     const openFolder = () => {
       selectedFolderId = folder.id;
-      selectedProjectId = null;
       renderLibrary();
     };
     card.addEventListener('click', event => { if (!event.target.closest('button')) openFolder(); });
@@ -480,9 +477,9 @@
     projectList.replaceChildren();
     libraryEmpty.hidden = true;
     libraryBack.hidden = !selectedFolderId;
-    libraryBack.textContent = selectedProjectId ? '← Projects' : '← Folders';
-    viewControls.hidden = !selectedFolderId || !!selectedProjectId;
-    document.getElementById('createProjectBtn').hidden = !!selectedProjectId;
+    libraryBack.textContent = '← Folders';
+    viewControls.hidden = !selectedFolderId;
+    document.getElementById('createProjectBtn').hidden = false;
     try {
       const folders = await getAllFolders();
       folders.sort((a,b) => a.name.localeCompare(b.name));
@@ -503,50 +500,10 @@
       const folder = folders.find(item => item.id === selectedFolderId);
       if (!folder) {
         selectedFolderId = null;
-        selectedProjectId = null;
-        renderLibrary();
+            renderLibrary();
         return;
       }
       const projects = await getFolderProjects(folder.id);
-      if (selectedProjectId) {
-        const project = projects.find(item => item.id === selectedProjectId);
-        if (!project) {
-          selectedProjectId = null;
-          renderLibrary();
-          return;
-        }
-        libraryTitle.textContent = project.name;
-        const files = await getProjectFiles(project.id);
-        files.sort((a,b) => b.updatedAt - a.updatedAt);
-        libraryCount.textContent = folder.name + ' · ' + files.length + (files.length === 1 ? ' saved drawing' : ' saved drawings');
-        projectList.className = 'project-list drawing-list';
-        for (const file of files) {
-          const card = document.createElement('article');
-          card.className = 'drawing-card';
-          card.append(makePreview(file.dataUrl, 'drawing-preview'));
-          const info = document.createElement('div');
-          info.className = 'drawing-info';
-          const name = document.createElement('div');
-          name.className = 'drawing-name';
-          name.textContent = file.name;
-          const date = document.createElement('div');
-          date.className = 'drawing-date';
-          date.textContent = 'Saved ' + formatDate(file.updatedAt);
-          info.append(name,date);
-          const actions = document.createElement('div');
-          actions.className = 'file-actions';
-          actions.append(
-            makeButton('Rename','small-button',() => renameFile(file)),
-            makeButton('Delete','small-button danger',() => deleteFile(file)),
-            makeButton('Open','open-file',() => openFile(file.id))
-          );
-          card.append(info,actions);
-          projectList.append(card);
-        }
-        if (!files.length) setLibraryEmpty('No drawings in this project yet.');
-        return;
-      }
-
       libraryTitle.textContent = folder.name;
       libraryCount.textContent = projects.length + (projects.length === 1 ? ' project' : ' projects');
       const sortMode = projectSort.value;
@@ -574,7 +531,10 @@
         const tileActions = document.createElement('div');
         tileActions.className = 'project-tile-actions';
         tileActions.append(
-          makeButton('Open', 'open-file', () => { selectedProjectId = project.id; renderLibrary(); }),
+          makeButton('Open', 'open-file', () => {
+            if (latest) openFile(latest.id);
+            else showToast('This project has no saved drawing yet.');
+          }),
           makeButton('Rename', 'small-button', () => renameProject(project)),
           makeButton('Delete', 'small-button danger', () => deleteProject(project))
         );
@@ -622,10 +582,10 @@
     renderLibrary();
   }
 
-  async function saveCurrentFile(projectName, fileName, folderId) {
+  async function saveCurrentFile(projectName, folderId) {
     const cleanProject = projectName.trim();
-    const cleanFile = fileName.trim();
-    if (!cleanProject || !cleanFile || !folderId) throw new Error('Enter a project name and choose a folder.');
+    const cleanFile = cleanProject;
+    if (!cleanProject || !folderId || folderId === '__create_folder__') throw new Error('Enter a project name and choose a folder.');
 
     const db = await openDatabase();
     const now = Date.now();
@@ -651,17 +611,17 @@
         }
         savedProjectId = project.id;
 
-        const fileRequest = files.index('projectAndName').get([savedProjectId, cleanFile]);
+        const fileRequest = files.index('projectId').getAll(savedProjectId);
         fileRequest.onsuccess = () => {
-          let file = fileRequest.result;
-          if (!file) {
-            file = { id: makeId(), projectId: savedProjectId, name: cleanFile, dataUrl, createdAt: now, updatedAt: now };
-          } else {
-            file.dataUrl = dataUrl;
-            file.updatedAt = now;
-          }
+          const existing = fileRequest.result.sort((a,b) => b.updatedAt - a.updatedAt);
+          let file = existing.shift();
+          if (!file) file = { id: makeId(), projectId: savedProjectId, name: cleanFile, createdAt: now };
+          file.name = cleanFile;
+          file.dataUrl = dataUrl;
+          file.updatedAt = now;
           savedFileId = file.id;
           files.put(file);
+          existing.forEach(oldFile => files.delete(oldFile.id));
         };
         fileRequest.onerror = () => transaction.abort();
       };
@@ -717,7 +677,6 @@
 
   function openSaveDialog() {
     projectNameInput.value = currentProjectName || 'My project';
-    fileNameInput.value = currentFileName === 'Untitled' ? 'Untitled board' : currentFileName;
     populateFolderOptions().then(() => {
       saveFolderSelect.value = selectedFolderId || currentFolderForProject() || '';
     });
@@ -771,38 +730,27 @@
         transaction.onerror = () => reject(transaction.error || new Error('Could not rename project.'));
         transaction.onabort = () => reject(transaction.error || new Error('Could not rename project.'));
       });
-      if (currentProjectId === project.id) currentProjectName = nextName.trim();
+      const files = await getProjectFiles(project.id);
+      for (const file of files) {
+        const db2 = await openDatabase();
+        await new Promise((resolve,reject) => {
+          const tx = db2.transaction('files','readwrite');
+          const store = tx.objectStore('files');
+          const req = store.get(file.id);
+          req.onsuccess = () => { const item = req.result; item.name = nextName.trim(); item.updatedAt = Date.now(); store.put(item); };
+          tx.oncomplete = resolve;
+          tx.onerror = tx.onabort = () => reject(tx.error);
+        });
+      }
+      if (currentProjectId === project.id) {
+        currentProjectName = nextName.trim();
+        currentFileName = nextName.trim();
+        setCurrentNames(currentProjectName,currentFileName);
+      }
       showToast('Project renamed');
       renderLibrary();
     } catch (error) {
       showToast('That project name is already in use.');
-    }
-  }
-
-  async function renameFile(file) {
-    const nextName = window.prompt('File name', file.name);
-    if (nextName === null || !nextName.trim() || nextName.trim() === file.name) return;
-    try {
-      const db = await openDatabase();
-      await new Promise((resolve, reject) => {
-        const transaction = db.transaction('files', 'readwrite');
-        const store = transaction.objectStore('files');
-        const request = store.get(file.id);
-        request.onsuccess = () => {
-          const updated = request.result;
-          updated.name = nextName.trim();
-          updated.updatedAt = Date.now();
-          store.put(updated);
-        };
-        transaction.oncomplete = resolve;
-        transaction.onerror = () => reject(transaction.error);
-        transaction.onabort = () => reject(transaction.error);
-      });
-      if (currentFileId === file.id) setCurrentNames(currentProjectName, nextName.trim());
-      showToast('File renamed');
-      renderLibrary();
-    } catch (error) {
-      showToast('A file with that name already exists in this project.');
     }
   }
 
@@ -883,8 +831,7 @@
   document.getElementById('newBtn').addEventListener('click', newBoard);
   document.getElementById('createProjectBtn').addEventListener('click', createProject);
   libraryBack.addEventListener('click', () => {
-    if (selectedProjectId) selectedProjectId = null;
-    else selectedFolderId = null;
+    selectedFolderId = null;
     renderLibrary();
   });
   projectSort.addEventListener('change', renderLibrary);
@@ -898,14 +845,13 @@
     const submit = saveForm.querySelector('[type="submit"]');
     submit.disabled = true;
     try {
-      const saved = await saveCurrentFile(projectNameInput.value, fileNameInput.value, saveFolderSelect.value);
+      const saved = await saveCurrentFile(projectNameInput.value, saveFolderSelect.value);
       currentProjectId = saved.projectId;
       currentFileId = saved.fileId;
-      setCurrentNames(projectNameInput.value.trim(), fileNameInput.value.trim());
+      setCurrentNames(projectNameInput.value.trim(), projectNameInput.value.trim());
       setDirty(false);
       saveModal.hidden = true;
       selectedFolderId = saveFolderSelect.value;
-      selectedProjectId = saved.projectId;
       showToast('Saved to Library');
     } catch (error) {
       showToast(error.message || 'Could not save this drawing.');
