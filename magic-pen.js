@@ -28,9 +28,23 @@
     return result;
   }
 
+  function denoiseForGeometry(points) {
+    if (points.length < 5) return points.slice();
+    return points.map((point, index) => {
+      if (index < 2 || index >= points.length - 2) return point;
+      const p1 = points[index - 1], p2 = points[index + 1];
+      const p0 = points[index - 2], p3 = points[index + 2];
+      return {
+        x: point.x * 0.4 + (p1.x + p2.x) * 0.22 + (p0.x + p3.x) * 0.08,
+        y: point.y * 0.4 + (p1.y + p2.y) * 0.22 + (p0.y + p3.y) * 0.08
+      };
+    });
+  }
+
   function lineStatistics(points) {
     if (points.length < 2) return null;
-    const samples = resample(points, 3);
+    const cleanPoints = denoiseForGeometry(points);
+    const samples = resample(cleanPoints, 3);
     const mean = samples.reduce((m, p) => ({ x: m.x + p.x / samples.length, y: m.y + p.y / samples.length }), { x: 0, y: 0 });
     let xx = 0, xy = 0, yy = 0;
     for (const p of samples) {
@@ -39,7 +53,7 @@
     }
     const angle = 0.5 * Math.atan2(2 * xy, xx - yy);
     let ux = Math.cos(angle), uy = Math.sin(angle);
-    const first = points[0], last = points[points.length - 1];
+    const first = cleanPoints[0], last = cleanPoints[cleanPoints.length - 1];
     if ((last.x - first.x) * ux + (last.y - first.y) * uy < 0) { ux = -ux; uy = -uy; }
     const projections = samples.map(p => (p.x - mean.x) * ux + (p.y - mean.y) * uy);
     const min = Math.min(...projections), max = Math.max(...projections);
@@ -53,10 +67,10 @@
     const directness = pathLength ? distance(samples[0], samples[samples.length - 1]) / pathLength : 0;
 
     // Average a few endpoint samples to avoid a single noisy first/last pointer event.
-    const edgeCount = Math.max(1, Math.min(4, Math.floor(points.length * 0.12)));
+    const edgeCount = Math.max(1, Math.min(4, Math.floor(cleanPoints.length * 0.12)));
     const average = slice => slice.reduce((m, p) => ({ x: m.x + p.x / slice.length, y: m.y + p.y / slice.length }), { x: 0, y: 0 });
-    const startPoint = average(points.slice(0, edgeCount));
-    const endPoint = average(points.slice(-edgeCount));
+    const startPoint = average(cleanPoints.slice(0, edgeCount));
+    const endPoint = average(cleanPoints.slice(-edgeCount));
     const project = p => (p.x - mean.x) * ux + (p.y - mean.y) * uy;
     const startProjection = project(startPoint), endProjection = project(endPoint);
     return {
@@ -117,7 +131,7 @@
   }
 
   function fitSegments(originalPoints, brushSize) {
-    const points = resample(originalPoints, Math.max(2, Math.min(4, brushSize * 0.35)));
+    const points = resample(denoiseForGeometry(originalPoints), Math.max(2, Math.min(4, brushSize * 0.35)));
     if (points.length < 7) return null;
 
     // RDP removes hand jitter but retains the corners of a handwritten 4, 7, etc.
@@ -134,7 +148,7 @@
       const before = distance(prev, corner), after = distance(corner, next);
       const angle = turnAngle(prev, corner, next);
       // Include ordinary handwriting corners (not only near-right angles).
-      if (angle >= 27 && before >= minLeg && after >= minLeg) cornerIndices.push(simplified[i]);
+      if (angle >= 42 && before >= minLeg && after >= minLeg) cornerIndices.push(simplified[i]);
     }
     if (!cornerIndices.length) return null;
 
