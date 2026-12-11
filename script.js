@@ -37,6 +37,7 @@
   let brushSize = Number(sizeInput.value);
   let drawing = false;
   let lastPoint = null;
+  let lastCanvasPointer = null;
   let magicPenEnabled = false;
   let activeStroke = null;
   let history = [];
@@ -427,7 +428,8 @@
     ctx.font = '500 ' + fontSize + 'px Arial, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(symbol, canvas.width / 2, canvas.height / 2);
+    const point = lastCanvasPointer || { x: canvas.width / 2, y: canvas.height / 2 };
+    ctx.fillText(symbol, point.x, point.y);
     ctx.restore();
     saveHistory();
     showToast('Inserted <=>');
@@ -1039,8 +1041,14 @@
   });
   clearModal.addEventListener('click', event => { if (event.target === clearModal) clearModal.hidden = true; });
 
-  canvas.addEventListener('pointerdown', startDrawing);
-  canvas.addEventListener('pointermove', draw);
+  canvas.addEventListener('pointerdown', event => {
+    lastCanvasPointer = getCanvasPoint(event);
+    startDrawing(event);
+  });
+  canvas.addEventListener('pointermove', event => {
+    lastCanvasPointer = getCanvasPoint(event);
+    draw(event);
+  });
   canvas.addEventListener('pointerup', stopDrawing);
   canvas.addEventListener('pointercancel', stopDrawing);
   canvas.addEventListener('lostpointercapture', event => { if (drawing) stopDrawing(event); });
