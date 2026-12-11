@@ -417,6 +417,21 @@
     showToast('Canvas cleared');
   }
 
+  function insertRelationSymbol() {
+    const symbol = '<=>';
+    const scale = canvas.width / canvas.getBoundingClientRect().width;
+    const fontSize = Math.max(12, brushSize * 8) * scale;
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = color;
+    ctx.font = '500 ' + fontSize + 'px Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(symbol, canvas.width / 2, canvas.height / 2);
+    ctx.restore();
+    saveHistory();
+    showToast('Inserted <=>');
+  }
   function exportPNG() {
     const link = document.createElement('a');
     link.download = (currentFileName || 'whiteboard').replace(/[^a-z0-9-_ ]/gi, '').trim() + '.png';
@@ -534,7 +549,6 @@
     libraryBack.hidden = !selectedFolderId;
     libraryBack.textContent = '← Folders';
     viewControls.hidden = !selectedFolderId;
-    document.getElementById('createProjectBtn').hidden = false;
     try {
       const folders = await getAllFolders();
       folders.sort((a,b) => a.name.localeCompare(b.name));
@@ -958,7 +972,6 @@
 
   document.getElementById('saveBtn').addEventListener('click', saveCurrentProject);
   document.getElementById('newBtn').addEventListener('click', newBoard);
-  document.getElementById('createProjectBtn').addEventListener('click', createProject);
   libraryBack.addEventListener('click', () => {
     selectedFolderId = null;
     renderLibrary();
@@ -1041,6 +1054,11 @@
       return;
     }
     if (typing || event.altKey) return;
+    if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === 'e') {
+      event.preventDefault();
+      if (!document.getElementById('editorView').hidden && saveModal.hidden && clearModal.hidden) insertRelationSymbol();
+      return;
+    }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
       event.preventDefault();
       event.shiftKey ? redo() : undo();
