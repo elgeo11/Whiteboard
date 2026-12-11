@@ -171,18 +171,30 @@
     }
     if (!cornerIndices.length) return null;
 
-    // A hand-drawn corner is often rounded, producing two nearby candidate
-    // vertices. Merge each tight cluster into one stable corner anchor.
-    const mergedCorners = [];
+    // A hand-drawn corner is often rounded. RDP may place one vertex at
+    // the beginning of the round and the angle detector another at its end.
+    // Include nearby simplified vertices, then use the centre of that cluster.
     const clusterGap = Math.max(20, brushSize * 1.5);
+    const cornerSet = new Set(cornerIndices);
     for (const index of cornerIndices) {
-      const previous = mergedCorners[mergedCorners.length - 1];
-      if (previous !== undefined && distance(points[previous], points[index]) < clusterGap) {
-        mergedCorners[mergedCorners.length - 1] = Math.round((previous + index) / 2);
-      } else {
-        mergedCorners.push(index);
+      const position = simplified.indexOf(index);
+      for (const neighborPosition of [position - 1, position + 1]) {
+        if (neighborPosition > 0 && neighborPosition < simplified.length - 1) {
+          const neighbor = simplified[neighborPosition];
+          if (distance(points[index], points[neighbor]) < clusterGap) cornerSet.add(neighbor);
+        }
       }
     }
+    const cornerCandidates = [...cornerSet].sort((a, b) => a - b);
+    const clusters = [];
+    for (const index of cornerCandidates) {
+      const current = clusters[clusters.length - 1];
+      if (current && distance(points[current[current.length - 1]], points[index]) < clusterGap) current.push(index);
+      else clusters.push([index]);
+    }
+    const mergedCorners = clusters.map(cluster =>
+      Math.round(cluster.reduce((sum, index) => sum + index, 0) / cluster.length)
+    );
 
     const anchors = [0, ...mergedCorners, points.length - 1];
     if (anchors.length > 6) return null; // Avoid converting busy handwriting into a polygon.
