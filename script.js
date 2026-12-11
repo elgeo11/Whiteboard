@@ -430,9 +430,10 @@
   }
 
   function folderCard(folder, projects) {
-    const card = document.createElement('button');
-    card.type = 'button';
+    const card = document.createElement('div');
     card.className = 'folder-card';
+    card.setAttribute('role', 'button');
+    card.tabIndex = 0;
     const icon = document.createElement('span');
     icon.className = 'folder-symbol';
     icon.textContent = '▰';
@@ -460,10 +461,17 @@
     });
     actions.append(rename, remove);
     card.append(icon, meta, actions);
-    card.addEventListener('click', () => {
+    const openFolder = () => {
       selectedFolderId = folder.id;
       selectedProjectId = null;
       renderLibrary();
+    };
+    card.addEventListener('click', event => { if (!event.target.closest('button')) openFolder(); });
+    card.addEventListener('keydown', event => {
+      if ((event.key === 'Enter' || event.key === ' ') && !event.target.closest('button')) {
+        event.preventDefault();
+        openFolder();
+      }
     });
     return card;
   }
@@ -472,6 +480,7 @@
     projectList.replaceChildren();
     libraryEmpty.hidden = true;
     libraryBack.hidden = !selectedFolderId;
+    libraryBack.textContent = selectedProjectId ? '← Projects' : '← Folders';
     viewControls.hidden = !selectedFolderId || !!selectedProjectId;
     document.getElementById('createProjectBtn').hidden = !!selectedProjectId;
     try {
@@ -549,8 +558,7 @@
         const files = await getProjectFiles(project.id);
         files.sort((a,b) => b.updatedAt - a.updatedAt);
         const latest = files[0];
-        const tile = document.createElement('button');
-        tile.type = 'button';
+        const tile = document.createElement('article');
         tile.className = 'project-card-tile';
         tile.append(makePreview(latest ? latest.dataUrl : '', 'project-preview'));
         const info = document.createElement('span');
@@ -563,10 +571,14 @@
         meta.textContent = files.length + (files.length === 1 ? ' drawing' : ' drawings') + ' · ' + (latest ? 'Saved ' + formatDate(latest.updatedAt) : 'Empty project');
         info.append(name,meta);
         tile.append(info);
-        tile.addEventListener('click', () => {
-          selectedProjectId = project.id;
-          renderLibrary();
-        });
+        const tileActions = document.createElement('div');
+        tileActions.className = 'project-tile-actions';
+        tileActions.append(
+          makeButton('Open', 'open-file', () => { selectedProjectId = project.id; renderLibrary(); }),
+          makeButton('Rename', 'small-button', () => renameProject(project)),
+          makeButton('Delete', 'small-button danger', () => deleteProject(project))
+        );
+        tile.append(tileActions);
         projectList.append(tile);
       }
       if (!projects.length) setLibraryEmpty('This folder is empty. Create a project to get started.');
