@@ -503,6 +503,7 @@
   }
 
   async function openFile(fileId) {
+    if (dirty && !window.confirm('Discard unsaved changes and open this file?')) return;
     try {
       const file = await getSavedFile(fileId);
       if (!file) throw new Error('This file no longer exists.');
