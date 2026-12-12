@@ -79,6 +79,10 @@ create trigger on_auth_user_created_create_profile
 after insert on auth.users
 for each row execute function public.handle_new_auth_user();
 
+-- These routines are trigger-only implementation details, not client RPCs.
+revoke all on function public.set_updated_at() from public, anon, authenticated;
+revoke all on function public.handle_new_auth_user() from public, anon, authenticated;
+
 -- Work records contain metadata only. The actual document and preview live in
 -- private Storage buckets and are referenced by immutable version records.
 create table public.works (
@@ -100,6 +104,10 @@ create table public.works (
   ),
   constraint works_status_check check (
     status in ('draft', 'published', 'unpublished')
+  ),
+  constraint works_published_state_consistent check (
+    status <> 'published'
+    or (published_version_id is not null and published_at is not null)
   ),
   constraint works_id_owner_unique unique (id, owner_id)
 );
