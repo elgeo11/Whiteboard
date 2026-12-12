@@ -1,0 +1,63 @@
+# SimpleWhiteboard Supabase foundation
+
+This folder contains the version-controlled backend foundation for the publishing system.
+
+## What is included
+
+- `config.toml`: local Supabase CLI configuration.
+- `migrations/`: database schema, constraints, triggers, RLS policies and private Storage buckets.
+- `../supabase-config.js`: browser-safe project URL and publishable-key placeholders.
+- `../supabase-client.js`: initializes the Supabase JavaScript client without changing the existing editor.
+
+## Required account setup
+
+1. Create a Supabase project in your own Supabase account.
+2. In Project Settings / API, copy the Project URL and the publishable key (or legacy anon key).
+3. Put those two values in the root `supabase-config.js`.
+4. Never place a service-role key or secret key in browser code or Git.
+5. In Authentication / URL Configuration, set the Site URL to the actual deployed SimpleWhiteboard URL.
+6. Add the exact local development URLs you use, such as `http://127.0.0.1:5500/**` and `http://localhost:5500/**`, to the allowed redirect URLs.
+7. Keep email verification enabled for production. Configure a real SMTP provider before relying on production confirmation and password-reset emails.
+
+## Apply migrations
+
+Install the Supabase CLI and Docker Desktop if you want to run the complete local Supabase stack.
+
+From the repository root:
+
+```powershell
+supabase --version
+supabase start
+supabase db reset
+```
+
+The local reset applies every migration to the local development database. It does not modify a hosted project.
+
+After creating the hosted project, link it:
+
+```powershell
+supabase login
+supabase link --project-ref YOUR_PROJECT_REF
+supabase db push --dry-run
+supabase db push
+```
+
+Review the dry-run output before applying migrations to the hosted project. Never run a destructive reset against production.
+
+## Schema overview
+
+- `profiles`: public profile fields, with a unique lowercase username index.
+- `works`: publication metadata and lifecycle status.
+- `work_versions`: append-only version metadata and Storage paths.
+- `work_id_aliases`: old public IDs reserved for future redirects.
+- `reports`: authenticated user reports; moderation tools are a later phase.
+
+The two Storage buckets are private. RLS permits an owner to manage objects under their own UUID path and permits anonymous reads only when the corresponding work is published.
+
+## Browser configuration
+
+The app loads the Supabase v2 SDK from jsDelivr, followed by `supabase-config.js` and `supabase-client.js`. With empty placeholders, the current whiteboard continues to run locally and Supabase remains disabled. No existing Canvas or IndexedDB behavior depends on Supabase in Phase 1.
+
+## Important implementation boundary
+
+Phase 1 establishes the backend foundation only. It does not yet add sign-up/login screens, publishing controls, Explore, structured drawing serialization or publication APIs. Those belong to later phases.
