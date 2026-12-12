@@ -1,0 +1,45 @@
+# Supabase local-development configuration for SimpleWhiteboard.
+# This file contains no project secrets. Link a hosted project separately with:
+# supabase link --project-ref YOUR_PROJECT_REF
+
+project_id = "simple-whiteboard"
+
+[api]
+enabled = true
+schemas = ["public", "storage", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+port = 54321
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 17
+
+[studio]
+enabled = true
+port = 54323
+
+[auth]
+enabled = true
+site_url = "http://127.0.0.1:5500"
+additional_redirect_urls = [
+  "http://127.0.0.1:5500/**",
+  "http://localhost:5500/**",
+  "http://127.0.0.1:3000/**",
+  "http://localhost:3000/**"
+]
+
+[storage]
+enabled = true
+file_size_limit = "20MiB"
+
+[storage.buckets."work-documents"]
+public = false
+file_size_limit = "10MiB"
+allowed_mime_types = ["application/json"]
+
+[storage.buckets."work-previews"]
+public = false
+file_size_limit = "2MiB"
+allowed_mime_types = ["image/png", "image/webp"]
