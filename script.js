@@ -3,6 +3,9 @@
 
   const canvas = document.getElementById('board');
   const ctx = canvas.getContext('2d', { alpha: false });
+  const selectionOverlay = document.getElementById('selectionOverlay');
+  const selectionCtx = selectionOverlay.getContext('2d');
+  const selectTool = document.getElementById('selectTool');
   const frame = document.getElementById('canvasFrame');
   const sizeInput = document.getElementById('brushSize');
   const sizeValue = document.getElementById('sizeValue');
@@ -51,6 +54,8 @@
   let shapeBase = null;
   let activeStroke = null;
   let documentElements = [];
+  let selectedElementId = null;
+  let selectionDrag = null;
   let history = [];
   let historyIndex = -1;
   let toastTimer = null;
@@ -213,6 +218,10 @@
 
   function setTool(nextTool) {
     tool = nextTool;
+    const isSelect = tool === 'select';
+    selectTool.classList.toggle('active', isSelect);
+    selectTool.setAttribute('aria-pressed', String(isSelect));
+    frame.classList.toggle('select-mode', isSelect);
     const isPen = tool === 'pen';
     const isEraser = tool === 'eraser';
     const isBucket = tool === 'bucket';
@@ -339,6 +348,33 @@
       }
     }
     configureContext();
+    drawSelectionOutline();
+  }
+
+  function drawSelectionOutline() {
+    selectionCtx.clearRect(0, 0, selectionOverlay.width, selectionOverlay.height);
+    const el = documentElements.find(item => item.id === selectedElementId);
+    if (!el || el.type === 'image' || el.type === 'fill') return;
+    let xs = [], ys = [];
+    if (el.type === 'stroke') { xs = el.points.map(p => p.x); ys = el.points.map(p => p.y); }
+    else if (el.type === 'shape') { xs = [el.from.x, el.to.x]; ys = [el.from.y, el.to.y]; }
+    else if (el.type === 'text') { xs = [el.x - el.fontSize * 2, el.x + el.fontSize * 2]; ys = [el.y - el.fontSize, el.y + el.fontSize]; }
+    if (!xs.length) return;
+    const pad = Math.max(8, (el.size || el.fontSize || 4) * 2);
+    selectionCtx.save(); selectionCtx.setLineDash([6,4]); selectionCtx.strokeStyle = '#3979d6';
+    selectionCtx.lineWidth = Math.max(1, canvas.width / Math.max(1, canvas.getBoundingClientRect().width));
+    selectionCtx.strokeRect(Math.min(...xs)-pad, Math.min(...ys)-pad, Math.max(12,Math.max(...xs)-Math.min(...xs)+pad*2), Math.max(12,Math.max(...ys)-Math.min(...ys)+pad*2));
+    selectionCtx.restore();
+  }
+
+  function hitTestElement(point) {
+    for (let i=documentElements.length-1;i>=0;i--) {
+      const el=documentElements[i]; if(el.type==='image'||el.type==='fill') continue;
+      const tol=Math.max(10,(el.size||el.fontSize||4)*1.5);
+      if(el.type==='text') { if(Math.abs(point.x-el.x)<=el.fontSize*2+tol&&Math.abs(point.y-el.y)<=el.fontSize+tol)return el; }
+      else { const pts=el.type==='stroke'?el.points:[el.from,el.to];
+        if(point.x>=Math.min(...pts.map(p=>p.x))-tol&&point.x<=Math.max(...pts.map(p=>p.x))+tol&&point.y>=Math.min(...pts.map(p=>p.y))-tol&&point.y<=Math.max(...pts.map(p=>p.y))+tol)return el; }
+    } return null;
   }
 
   function renderSnapshot(snapshot) {
@@ -396,6 +432,8 @@
 
     canvas.width = Math.round(rect.width * dpr);
     canvas.height = Math.round(rect.height * dpr);
+    selectionOverlay.width = canvas.width;
+    selectionOverlay.height = canvas.height;
     configureContext();
     paintBackground();
 
@@ -582,6 +620,13 @@
   function startDrawing(event) {
     if (event.button !== undefined && event.button !== 0) return;
     event.preventDefault();
+    if (tool === 'select') {
+      const point=getCanvasPoint(event), el=hitTestElement(point);
+      selectedElementId=el?el.id:null;
+      selectionDrag=el?{id:el.id,start:point}:null;
+      canvas.setPointerCapture(event.pointerId); drawSelectionOutline(); return;
+    }
+    selectedElementId=null; drawSelectionOutline();
     if (tool === 'bucket') { fillBucket(getCanvasPoint(event)); return; }
     snapshotRenderId++;
     canvas.setPointerCapture(event.pointerId);
@@ -619,6 +664,15 @@
     if (!drawing) return;
     event.preventDefault();
     const point = getCanvasPoint(event);
+    if (tool === 'select' && selectionDrag) {
+      const el=documentElements.find(item=>item.id===selectionDrag.id); if(!el)return;
+      const dx=point.x-selectionDrag.start.x,dy=point.y-selectionDrag.start.y;
+      if(el.type==='stroke')el.points=el.points.map(p=>({x:p.x+dx,y:p.y+dy}));
+      else if(el.type==='shape'){el.from.x+=dx;el.from.y+=dy;el.to.x+=dx;el.to.y+=dy;}
+      else if(el.type==='text'){el.x+=dx;el.y+=dy;}
+      selectionDrag.start=point;
+      renderDocument({canvas:{width:canvas.width,height:canvas.height},elements:documentElements}); return;
+    }
     if (tool === 'shape' && shapeBase && shapeStart) {
       ctx.drawImage(shapeBase, 0, 0);
       drawShape(ctx, selectedShape, shapeStart, point);
@@ -666,6 +720,11 @@
   }
 
   async function stopDrawing(event) {
+    if (tool === 'select' && selectionDrag) {
+      selectionDrag=null;
+      if(event&&canvas.hasPointerCapture(event.pointerId))canvas.releasePointerCapture(event.pointerId);
+      saveHistory(); return;
+    }
     if (!drawing) return;
     drawing = false;
     lastPoint = null;
@@ -1270,6 +1329,7 @@
     showToast('New board');
   }
 
+  selectTool.addEventListener('click', () => setTool('select'));
   document.getElementById('canvasTab').addEventListener('click', () => showPage('canvas'));
   document.getElementById('libraryTab').addEventListener('click', () => showPage('library'));
   async function saveCurrentProject() {
@@ -1435,6 +1495,10 @@
   // work consistently even when a toolbar button or range control has focus.
   document.addEventListener('keydown', (event) => {
     const target = event.target;
+    if (tool === 'select' && selectedElementId && (event.key === 'Delete' || event.key === 'Backspace') && !saveModal.hidden && !clearModal.hidden) {
+      const index=documentElements.findIndex(item=>item.id===selectedElementId);
+      if(index>=0){documentElements.splice(index,1);selectedElementId=null;renderDocument({canvas:{width:canvas.width,height:canvas.height},elements:documentElements});saveHistory();event.preventDefault();showToast('Object deleted');return;}
+    }
     const isTextInput = target instanceof HTMLInputElement &&
       ['text', 'search', 'email', 'password', 'number', 'url', 'tel'].includes(target.type);
     const isEditable = isTextInput ||
