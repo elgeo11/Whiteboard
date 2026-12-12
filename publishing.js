@@ -269,11 +269,11 @@
 
   async function findPublicIdConflict(publicId, ownWorkId) {
     const { data: work, error: workError } = await client.from('works')
-      .select('id').ilike('public_id', publicId).maybeSingle();
+      .select('id').eq('public_id', publicId).maybeSingle();
     if (workError) throw workError;
     if (work && work.id !== ownWorkId) return true;
     const { data: alias, error: aliasError } = await client.from('work_id_aliases')
-      .select('id, work_id').ilike('old_public_id', publicId).maybeSingle();
+      .select('id, work_id').eq('old_public_id', publicId).maybeSingle();
     if (aliasError) throw aliasError;
     return Boolean(alias);
   }
