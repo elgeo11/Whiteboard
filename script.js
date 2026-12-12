@@ -329,7 +329,7 @@
         color = element.color; brushSize = element.size * (scaleX + scaleY) / 2;
         drawShape(ctx, element.shape,
           { x: element.from.x * scaleX, y: element.from.y * scaleY },
-          { x: element.to.x * scaleX, y: element.to.y * scaleY });
+          { x: element.to.x * scaleX, y: element.to.y * scaleY }, 1);
         color = oldColor; brushSize = oldSize;
       } else if (element.type === 'text') {
         ctx.save(); ctx.fillStyle = element.color;
@@ -418,8 +418,8 @@
     }
   }
 
-  function drawShape(context, shape, from, to) {
-    const scale = canvas.width / canvas.getBoundingClientRect().width;
+  function drawShape(context, shape, from, to, scaleOverride) {
+    const scale = Number.isFinite(scaleOverride) ? scaleOverride : (canvas.width / Math.max(1, canvas.getBoundingClientRect().width));
     const left = Math.min(from.x, to.x), top = Math.min(from.y, to.y);
     const width = Math.abs(to.x - from.x), height = Math.abs(to.y - from.y);
     const right = left + width, bottom = top + height;
