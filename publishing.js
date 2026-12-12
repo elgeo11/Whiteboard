@@ -13,6 +13,7 @@
   const usernameInput = document.getElementById('accountUsername');
   const emailInput = document.getElementById('accountEmail');
   const passwordInput = document.getElementById('accountPassword');
+  const passwordVisibilityButton = document.getElementById('togglePasswordVisibility');
   const submitButton = document.getElementById('accountSubmit');
   const feedback = document.getElementById('accountFeedback');
   const intro = document.getElementById('accountIntro');
@@ -110,7 +111,15 @@
   button.addEventListener('click', openModal);
   closeButton.addEventListener('click', closeModal);
   modal.addEventListener('click', event => { if (event.target === modal) closeModal(); });
-  signInMode.addEventListener('click', () => setMode('signin'));
+  passwordVisibilityButton.addEventListener('click', () => {
+    const visible = passwordInput.type === 'password';
+    passwordInput.type = visible ? 'text' : 'password';
+    passwordVisibilityButton.setAttribute('aria-pressed', String(visible));
+    passwordVisibilityButton.setAttribute('aria-label', visible ? 'Hide password' : 'Show password');
+    passwordVisibilityButton.title = visible ? 'Hide password' : 'Show password';
+    passwordInput.focus();
+  });
+    signInMode.addEventListener('click', () => setMode('signin'));
   signUpMode.addEventListener('click', () => setMode('signup'));
 
   form.addEventListener('submit', async event => {
