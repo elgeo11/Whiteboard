@@ -386,7 +386,9 @@
     } else if (shape === 'rectangle' || shape === 'square') {
       const side = shape === 'square' ? Math.min(width, height) : null;
       const w = side || width, h = side || height;
-      context.rect(from.x <= to.x ? from.x : from.x - (w - width), from.y <= to.y ? from.y : from.y - (h - height), w, h);
+      const x = side ? (to.x >= from.x ? from.x : from.x - side) : left;
+      const y = side ? (to.y >= from.y ? from.y : from.y - side) : top;
+      context.rect(x, y, w, h);
     } else if (shape === 'roundedRectangle') {
       context.roundRect(left, top, width, height, Math.min(16 * scale, width / 4, height / 4));
     } else if (shape === 'ellipse' || shape === 'circle') {
@@ -446,7 +448,7 @@
     const rect = shapeTool.getBoundingClientRect();
     shapePicker.hidden = false;
     shapePicker.style.left = Math.max(8, Math.min(window.innerWidth - 300, rect.left)) + 'px';
-    shapePicker.style.top = Math.min(window.innerHeight - 360, rect.bottom + 7) + 'px';
+    shapePicker.style.top = Math.max(8, Math.min(window.innerHeight - 360, rect.bottom + 7)) + 'px';
     shapeTool.setAttribute('aria-expanded', 'true');
   }
 
