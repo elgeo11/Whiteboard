@@ -884,6 +884,13 @@
     renderLibrary();
   }
 
+  function createWhiteboardDocument(dataUrl, width, height) {
+    if (!window.SimpleWhiteboardDocument) {
+      throw new Error('The document format module did not load. Refresh the page and try again.');
+    }
+    return window.SimpleWhiteboardDocument.fromLegacyImage(dataUrl, width, height);
+  }
+
   async function saveCurrentFile(projectName, folderId) {
     const cleanProject = projectName.trim();
     const cleanFile = cleanProject;
@@ -892,6 +899,7 @@
     const db = await openDatabase();
     const now = Date.now();
     const dataUrl = canvas.toDataURL('image/png');
+    const documentData = createWhiteboardDocument(dataUrl, canvas.width, canvas.height);
 
     return new Promise((resolve, reject) => {
       const transaction = db.transaction(['projects', 'files'], 'readwrite');
@@ -919,7 +927,9 @@
           let file = existing.shift();
           if (!file) file = { id: makeId(), projectId: savedProjectId, name: cleanFile, createdAt: now };
           file.name = cleanFile;
-          file.dataUrl = dataUrl;
+          file.dataUrl = dataUrl; // Backward-compatible preview for older app builds.
+          file.document = documentData;
+          file.documentFormatVersion = documentData.formatVersion;
           file.updatedAt = now;
           savedFileId = file.id;
           files.put(file);
@@ -997,7 +1007,15 @@
     try {
       const file = await getSavedFile(fileId);
       if (!file) throw new Error('This file no longer exists.');
-      await renderImage(file.dataUrl);
+      const normalized = window.SimpleWhiteboardDocument.normalize(file.document, file.dataUrl);
+      const previewDataUrl = window.SimpleWhiteboardDocument.getPreviewDataUrl(normalized.document);
+      if (!previewDataUrl) throw new Error('This drawing has no supported preview.');
+      await renderImage(previewDataUrl);
+      if (normalized.migrated) {
+        file.document = normalized.document;
+        file.documentFormatVersion = normalized.document.formatVersion;
+        await dbRequest('files', 'readwrite', store => store.put(file));
+      }
       currentFileId = file.id;
       currentProjectId = file.projectId;
       const projects = await getAllProjects();
