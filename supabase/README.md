@@ -71,7 +71,12 @@ migrated lazily when opened and retained as locked image elements with
 `editability: "image-based"`. This preserves old drawings without claiming
 that flattened artwork is native editable strokes.
 
-The document envelope reserves typed element kinds for future native strokes,
-shapes, text, images and fills. Native element creation and editing are a
-subsequent editor capability; Phase 2's initial format layer does not convert
-legacy pixels into editable vector geometry.
+The editor now records pen and eraser paths, Magic Pen paths, shapes and
+inserted text as ordered document elements and replays those elements when a
+document is opened. Bucket fills are stored as full-canvas raster checkpoints
+to preserve their exact pixel result; legacy flattened drawings remain locked
+image elements. A raster checkpoint intentionally flattens the artwork before
+that fill operation, while later operations can again be stored as native
+elements. The current canvas still uses a raster surface for live interaction;
+object-level selection, moving, resizing and deletion are separate future
+editing capabilities.
