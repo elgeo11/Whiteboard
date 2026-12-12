@@ -50,6 +50,7 @@
   let shapeStart = null;
   let shapeBase = null;
   let activeStroke = null;
+  let documentElements = [];
   let history = [];
   let historyIndex = -1;
   let toastTimer = null;
@@ -179,6 +180,15 @@
     return dbRequest('files', 'readonly', store => store.get(fileId));
   }
 
+  function cloneDocumentElements(elements = documentElements) {
+    return JSON.parse(JSON.stringify(elements));
+  }
+
+  function rasterCheckpointElement(dataUrl = canvas.toDataURL('image/png')) {
+    return { id: makeId(), type: 'image', role: 'raster-checkpoint', x: 0, y: 0,
+      width: canvas.width, height: canvas.height, mimeType: 'image/png', dataUrl, locked: true };
+  }
+
   function updateHistoryButtons() {
     undoBtn.disabled = historyIndex <= 0;
     redoBtn.disabled = historyIndex >= history.length - 1;
@@ -277,6 +287,52 @@
     });
   }
 
+  async function renderDocument(documentData) {
+    const renderId = ++snapshotRenderId;
+    const scaleX = canvas.width / documentData.canvas.width;
+    const scaleY = canvas.height / documentData.canvas.height;
+    paintBackground();
+    for (const element of documentData.elements) {
+      if (renderId !== snapshotRenderId) return;
+      if (element.type === 'image' || element.type === 'fill') {
+        const image = new Image();
+        await new Promise((resolve, reject) => {
+          image.onload = resolve;
+          image.onerror = () => reject(new Error('A drawing image element could not be loaded.'));
+          image.src = element.dataUrl;
+        });
+        if (renderId !== snapshotRenderId) return;
+        ctx.drawImage(image, element.x * scaleX, element.y * scaleY, element.width * scaleX, element.height * scaleY);
+      } else if (element.type === 'stroke') {
+        const points = element.points;
+        if (!points.length) continue;
+        ctx.save();
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.strokeStyle = element.tool === 'eraser' ? BACKGROUND : element.color;
+        ctx.fillStyle = element.tool === 'eraser' ? BACKGROUND : element.color;
+        ctx.lineWidth = element.size * (scaleX + scaleY) / 2;
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath();
+        ctx.moveTo(points[0].x * scaleX, points[0].y * scaleY);
+        if (points.length === 1) { ctx.arc(points[0].x * scaleX, points[0].y * scaleY, ctx.lineWidth / 2, 0, Math.PI * 2); ctx.fill(); }
+        else { for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x * scaleX, points[i].y * scaleY); ctx.stroke(); }
+        ctx.restore();
+      } else if (element.type === 'shape') {
+        const oldColor = color, oldSize = brushSize;
+        color = element.color; brushSize = element.size * (scaleX + scaleY) / 2;
+        drawShape(ctx, element.shape,
+          { x: element.from.x * scaleX, y: element.from.y * scaleY },
+          { x: element.to.x * scaleX, y: element.to.y * scaleY });
+        color = oldColor; brushSize = oldSize;
+      } else if (element.type === 'text') {
+        ctx.save(); ctx.fillStyle = element.color;
+        ctx.font = (element.weight || '500') + ' ' + (element.fontSize * (scaleX + scaleY) / 2) + 'px ' + element.fontFamily;
+        ctx.textAlign = element.align || 'center'; ctx.textBaseline = element.baseline || 'middle';
+        ctx.fillText(element.text, element.x * scaleX, element.y * scaleY); ctx.restore();
+      }
+    }
+    configureContext();
+  }
+
   function renderSnapshot(snapshot) {
     const renderId = ++snapshotRenderId;
     const image = new Image();
@@ -295,7 +351,7 @@
 
   function saveHistory() {
     if (historyIndex < history.length - 1) history = history.slice(0, historyIndex + 1);
-    history.push(makeSnapshot());
+    history.push({ ...makeSnapshot(), elements: cloneDocumentElements() });
     if (history.length > MAX_HISTORY) history.shift();
     historyIndex = history.length - 1;
     updateHistoryButtons();
@@ -305,6 +361,7 @@
   function undo() {
     if (historyIndex <= 0) return;
     historyIndex--;
+    documentElements = cloneDocumentElements(history[historyIndex].elements || []);
     renderSnapshot(history[historyIndex]);
     updateHistoryButtons();
     setDirty(true);
@@ -313,6 +370,7 @@
   function redo() {
     if (historyIndex >= history.length - 1) return;
     historyIndex++;
+    documentElements = cloneDocumentElements(history[historyIndex].elements || []);
     renderSnapshot(history[historyIndex]);
     updateHistoryButtons();
     setDirty(true);
@@ -338,6 +396,10 @@
       image.onload = () => {
         ctx.drawImage(image, 0, 0, oldWidth, oldHeight, 0, 0, canvas.width, canvas.height);
         configureContext();
+        if (oldWidth !== canvas.width || oldHeight !== canvas.height) {
+          documentElements = [rasterCheckpointElement(canvas.toDataURL('image/png'))];
+          if (historyIndex >= 0) history[historyIndex].elements = cloneDocumentElements();
+        }
       };
       image.src = oldImage;
     } else {
@@ -503,6 +565,7 @@
     }
     if (changed) {
       ctx.putImageData(imageData, 0, 0);
+      documentElements = [rasterCheckpointElement(canvas.toDataURL('image/png'))];
       saveHistory();
       showToast('Area filled');
     }
@@ -530,7 +593,7 @@
       before: magicPenEnabled && tool === 'pen' ? canvas.toDataURL('image/png') : null,
       color,
       size: brushSize,
-      tool
+      tool: tool === 'eraser' ? 'eraser' : (magicPenEnabled ? 'magic-pen' : 'pen')
     };
     const scale = canvas.width / canvas.getBoundingClientRect().width;
     const strokeColor = tool === 'eraser' ? BACKGROUND : color;
@@ -605,6 +668,9 @@
         ctx.drawImage(shapeBase, 0, 0);
         drawShape(ctx, selectedShape, shapeStart, endPoint);
       }
+      const endPoint = event ? getCanvasPoint(event) : shapeStart;
+      documentElements.push({ id: makeId(), type: 'shape', shape: selectedShape,
+        from: { x: shapeStart.x, y: shapeStart.y }, to: { x: endPoint.x, y: endPoint.y }, color, size: brushSize });
       shapeBase = null;
       shapeStart = null;
       saveHistory();
@@ -620,12 +686,17 @@
         // Keep the live stroke if the snapshot cannot be restored.
       }
     }
+    if (stroke && stroke.points.length) {
+      documentElements.push({ id: makeId(), type: 'stroke', points: stroke.points.map(point => ({ x: point.x, y: point.y })),
+        color: stroke.color, size: stroke.size, tool: stroke.tool });
+    }
     saveHistory();
   }
 
   function clearCanvas() {
     snapshotRenderId++;
     paintBackground();
+    documentElements = [];
     saveHistory();
     showToast('Canvas cleared');
   }
@@ -643,6 +714,8 @@
     const point = lastCanvasPointer || { x: canvas.width / 2, y: canvas.height / 2 };
     ctx.fillText(symbol, point.x, point.y);
     ctx.restore();
+    documentElements.push({ id: makeId(), type: 'text', text: symbol, x: point.x, y: point.y,
+      color, fontSize, fontFamily: 'Arial, sans-serif', weight: '500', align: 'center', baseline: 'middle' });
     saveHistory();
     showToast('Inserted <=>');
   }
@@ -658,6 +731,8 @@
     ctx.textBaseline = 'middle';
     ctx.fillText(String(value), point.x, point.y);
     ctx.restore();
+    documentElements.push({ id: makeId(), type: 'text', text: String(value), x: point.x, y: point.y,
+      color, fontSize, fontFamily: 'Arial, sans-serif', weight: '500', align: 'center', baseline: 'middle' });
     saveHistory();
     showToast('Inserted ' + value);
   }
@@ -884,11 +959,9 @@
     renderLibrary();
   }
 
-  function createWhiteboardDocument(dataUrl, width, height) {
-    if (!window.SimpleWhiteboardDocument) {
-      throw new Error('The document format module did not load. Refresh the page and try again.');
-    }
-    return window.SimpleWhiteboardDocument.fromLegacyImage(dataUrl, width, height);
+  function createWhiteboardDocument(width, height) {
+    if (!window.SimpleWhiteboardDocument) throw new Error('The document format module did not load. Refresh the page and try again.');
+    return window.SimpleWhiteboardDocument.createDocument(width, height, documentElements);
   }
 
   async function saveCurrentFile(projectName, folderId) {
@@ -899,7 +972,7 @@
     const db = await openDatabase();
     const now = Date.now();
     const dataUrl = canvas.toDataURL('image/png');
-    const documentData = createWhiteboardDocument(dataUrl, canvas.width, canvas.height);
+    const documentData = createWhiteboardDocument(canvas.width, canvas.height);
 
     return new Promise((resolve, reject) => {
       const transaction = db.transaction(['projects', 'files'], 'readwrite');
@@ -1008,9 +1081,8 @@
       const file = await getSavedFile(fileId);
       if (!file) throw new Error('This file no longer exists.');
       const normalized = window.SimpleWhiteboardDocument.normalize(file.document, file.dataUrl, canvas.width, canvas.height);
-      const previewDataUrl = window.SimpleWhiteboardDocument.getPreviewDataUrl(normalized.document);
-      if (!previewDataUrl) throw new Error('This drawing has no supported preview.');
-      await renderImage(previewDataUrl);
+      await renderDocument(normalized.document);
+      documentElements = cloneDocumentElements(normalized.document.elements);
       if (normalized.migrated) {
         file.document = normalized.document;
         file.documentFormatVersion = normalized.document.formatVersion;
@@ -1180,6 +1252,7 @@
     paintBackground();
     history = [];
     historyIndex = -1;
+    documentElements = [];
     currentProjectId = null;
     currentFileId = null;
     currentProjectName = '';
