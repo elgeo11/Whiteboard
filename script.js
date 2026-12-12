@@ -1288,16 +1288,14 @@
   const paletteToggle = document.getElementById('paletteToggle');
   const paletteControls = document.getElementById('paletteControls');
   paletteControls.hidden = true;
-  paletteControls.style.display = 'none';
   paletteToggle.setAttribute('aria-expanded', 'false');
   paletteToggle.addEventListener('click', () => {
     const expanded = paletteToggle.getAttribute('aria-expanded') !== 'true';
     paletteToggle.setAttribute('aria-expanded', String(expanded));
-    paletteToggle.setAttribute('aria-label', expanded ? 'Collapse colour palette' : 'Expand colour palette');
-    paletteToggle.title = expanded ? 'Collapse colour palette' : 'Expand colour palette';
+    paletteToggle.setAttribute('aria-label', expanded ? 'Show fewer colours' : 'Expand more colours');
+    paletteToggle.title = expanded ? 'Show fewer colours' : 'Show more colours';
     paletteToggle.classList.toggle('expanded', expanded);
     paletteControls.hidden = !expanded;
-    paletteControls.style.display = expanded ? 'flex' : 'none';
   });
   customColor.addEventListener('input', event => setColor(event.target.value));
   sizeInput.addEventListener('input', () => {
