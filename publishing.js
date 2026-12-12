@@ -287,17 +287,21 @@
     const editor = window.simpleWhiteboardEditor;
     const projectId = editor?.getProjectId();
     if (!projectId) {
-      publishMessage('Save this drawing to your Library first, then publish it.', 'error');
       publishModal.hidden = false;
-      publishForm.hidden = true;
+      publishForm.hidden = false;
+      publishTitleInput.disabled = true;
+      publishIdInput.disabled = true;
       publishDialogTitle.textContent = 'Save your work first';
       confirmPublish.hidden = true;
       unpublishButton.hidden = true;
+      publishMessage('Save this drawing to your Library first, then publish it.', 'error');
       return;
     }
 
     publishModal.hidden = false;
     publishForm.hidden = false;
+    publishTitleInput.disabled = false;
+    publishIdInput.disabled = false;
     publishDialogTitle.textContent = 'Publish your work';
     confirmPublish.hidden = false;
     confirmPublish.disabled = false;
