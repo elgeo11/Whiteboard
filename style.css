@@ -113,6 +113,28 @@ button { -webkit-tap-highlight-color: transparent; }
 
 .toast { position: fixed; z-index: 30; left: 50%; bottom: 22px; transform: translate(-50%, 8px); padding: 8px 12px; border-radius: 4px; color: #fff; background: #303740; font-size: 12px; opacity: 0; pointer-events: none; transition: opacity .16s, transform .16s; }
 .toast.visible { transform: translate(-50%, 0); opacity: 1; }
+
+.account-button { border:1px solid var(--line); border-radius:5px; background:var(--panel); color:var(--ink); padding:7px 12px; font:inherit; font-size:12px; cursor:pointer; white-space:nowrap; }
+.account-button:hover { border-color:var(--accent); }
+.account-dialog { width:min(420px,calc(100vw - 32px)); }
+.account-dialog-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.account-dialog-heading h2 { margin:0; }
+.dialog-close { border:0; background:transparent; color:var(--muted); font-size:24px; cursor:pointer; line-height:1; }
+.account-intro { margin:8px 0 16px; color:var(--muted); font-size:13px; line-height:1.5; }
+.account-mode-switch { display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:3px; margin-bottom:16px; background:var(--workspace); border-radius:6px; }
+.account-mode { border:0; border-radius:4px; padding:8px; background:transparent; color:var(--muted); cursor:pointer; font:inherit; font-size:12px; }
+.account-mode.active { background:var(--panel); color:var(--ink); box-shadow:0 1px 3px #00000012; }
+#accountForm { display:flex; flex-direction:column; gap:8px; }
+#accountForm label { margin-top:5px; color:var(--ink); font-size:12px; font-weight:600; }
+#accountForm input { width:100%; min-height:38px; border:1px solid var(--line); border-radius:5px; padding:8px 10px; background:var(--panel); color:var(--ink); font:inherit; font-size:13px; }
+.account-feedback { min-height:18px; margin:4px 0 0; color:var(--muted); font-size:12px; line-height:1.45; }
+.account-feedback.error { color:var(--danger); }
+.account-feedback.success { color:#27865b; }
+.account-signed-in { display:flex; flex-direction:column; gap:16px; }
+.account-identity { display:flex; flex-direction:column; gap:4px; padding:12px; border:1px solid var(--line); border-radius:6px; }
+.account-identity strong { font-size:14px; }
+.account-identity span { color:var(--muted); font-size:12px; }
+
 .modal-backdrop { position: fixed; z-index: 40; inset: 0; display: grid; place-items: center; padding: 16px; background: #171b2280; }
 .modal-backdrop[hidden] { display: none; }
 .dialog { display: flex; flex-direction: column; gap: 9px; width: min(100%, 340px); padding: 19px; border: 1px solid #dfe2e6; border-radius: 5px; background: #fff; box-shadow: 0 8px 28px #0002; }
