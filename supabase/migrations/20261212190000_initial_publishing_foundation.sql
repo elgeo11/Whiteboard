@@ -82,7 +82,7 @@ for each row execute function public.handle_new_auth_user();
 -- Work records contain metadata only. The actual document and preview live in
 -- private Storage buckets and are referenced by immutable version records.
 create table public.works (
-  id uuid primary key default extensions.gen_random_uuid(),
+  id uuid primary key default gen_random_uuid(),
   owner_id uuid not null references auth.users (id) on delete cascade,
   title text not null,
   public_id text not null,
@@ -121,7 +121,7 @@ for each row execute function public.set_updated_at();
 -- Version records are append-only from the browser's perspective. Each version
 -- points to one JSON document and one preview object in private Storage.
 create table public.work_versions (
-  id uuid primary key default extensions.gen_random_uuid(),
+  id uuid primary key default gen_random_uuid(),
   work_id uuid not null references public.works (id) on delete cascade,
   version_number integer not null,
   document_path text not null unique,
@@ -133,11 +133,12 @@ create table public.work_versions (
   constraint work_versions_format_positive check (document_format_version > 0),
   constraint work_versions_work_number_unique unique (work_id, version_number),
   constraint work_versions_work_id_unique unique (work_id, id),
-  constraint work_versions_document_path_shape check (
-    document_path ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}/document\.json$'
+  constraint work_versions_document_path_matches_identity check (
+    document_path = created_by::text || '/' || work_id::text || '/' || id::text || '/document.json'
   ),
-  constraint work_versions_preview_path_shape check (
-    preview_path ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}/preview\.(png|webp)$'
+  constraint work_versions_preview_path_matches_identity check (
+    preview_path = created_by::text || '/' || work_id::text || '/' || id::text || '/preview.png'
+    or preview_path = created_by::text || '/' || work_id::text || '/' || id::text || '/preview.webp'
   )
 );
 
@@ -150,7 +151,7 @@ alter table public.works
 
 -- Old public IDs are retained as permanent aliases for redirects.
 create table public.work_id_aliases (
-  id uuid primary key default extensions.gen_random_uuid(),
+  id uuid primary key default gen_random_uuid(),
   work_id uuid not null references public.works (id) on delete cascade,
   old_public_id text not null,
   created_at timestamptz not null default now(),
@@ -169,7 +170,7 @@ create index work_id_aliases_work_idx
 -- Basic user reporting foundation. Moderation workflows and administrator roles
 -- will be introduced in a later phase.
 create table public.reports (
-  id uuid primary key default extensions.gen_random_uuid(),
+  id uuid primary key default gen_random_uuid(),
   reporter_id uuid not null references auth.users (id) on delete cascade,
   work_id uuid not null references public.works (id) on delete cascade,
   reason text not null,
