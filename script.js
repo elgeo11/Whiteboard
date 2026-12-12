@@ -1609,6 +1609,10 @@
       document.getElementById('publicWorkTitle').textContent = title || 'Untitled work';
       document.getElementById('publicWorkAuthor').textContent = author ? 'by @' + author : 'Public work';
       showPage('canvas');
+      document.getElementById('drawingToolbar').hidden = true;
+      document.getElementById('editorActions').hidden = true;
+      document.getElementById('canvasTab').hidden = true;
+      document.getElementById('libraryTab').hidden = true;
       await new Promise(resolve => requestAnimationFrame(resolve));
       resizeCanvas(false);
       documentElements = cloneDocumentElements(documentData.elements);
