@@ -30,10 +30,10 @@
     return Boolean(value && value.format === FORMAT && value.formatVersion === FORMAT_VERSION &&
       value.canvas && validDimensions(value.canvas.width,value.canvas.height) && Array.isArray(value.elements));
   }
-  function normalize(documentData,legacyDataUrl) {
+  function normalize(documentData,legacyDataUrl,width,height) {
     if (isDocument(documentData)) return {document:documentData,migrated:false};
     if (typeof legacyDataUrl === 'string' && legacyDataUrl.startsWith('data:image/png;base64,')) {
-      return {document:fromLegacyImage(legacyDataUrl,1600,900),migrated:true};
+      return {document:fromLegacyImage(legacyDataUrl,width || 1600,height || 900),migrated:true};
     }
     throw new TypeError('This file is not a supported SimpleWhiteboard document.');
   }
