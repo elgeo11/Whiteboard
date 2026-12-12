@@ -450,3 +450,7 @@ body.dark-mode .shape-picker { box-shadow:0 12px 34px #0006; }
   gap:9px;
 }
 .palette-controls[hidden] { display:none !important; }
+
+
+/* Match the spacing between the quick colours and the expanded colours */
+.palette-controls { margin-left:-6px; }
