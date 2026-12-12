@@ -661,7 +661,7 @@
   }
 
   function draw(event) {
-    if (!drawing) return;
+    if (!drawing && !(tool === 'select' && selectionDrag)) return;
     event.preventDefault();
     const point = getCanvasPoint(event);
     if (tool === 'select' && selectionDrag) {
@@ -1495,7 +1495,7 @@
   // work consistently even when a toolbar button or range control has focus.
   document.addEventListener('keydown', (event) => {
     const target = event.target;
-    if (tool === 'select' && selectedElementId && (event.key === 'Delete' || event.key === 'Backspace') && !saveModal.hidden && !clearModal.hidden) {
+    if (tool === 'select' && selectedElementId && (event.key === 'Delete' || event.key === 'Backspace') && saveModal.hidden && clearModal.hidden) {
       const index=documentElements.findIndex(item=>item.id===selectedElementId);
       if(index>=0){documentElements.splice(index,1);selectedElementId=null;renderDocument({canvas:{width:canvas.width,height:canvas.height},elements:documentElements});saveHistory();event.preventDefault();showToast('Object deleted');return;}
     }
