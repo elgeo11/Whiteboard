@@ -31,6 +31,7 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3h2Z"/><path d="M7 3v6h10V3M7 21v-8h10v8"/></svg>
           Save
         </button>
+        <button class="action-button publish-button" id="publishBtn" type="button">Publish</button>
         <button class="action-button export-button" id="exportBtn" type="button" title="Export PNG to your computer">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M5 17v3h14v-3"/></svg>
           Export
@@ -154,6 +155,10 @@
     </div>
 
     <main class="workspace" id="editorView" aria-label="Drawing area">
+      <section class="public-work-bar" id="publicWorkBar" hidden>
+        <div class="public-work-heading"><strong id="publicWorkTitle"></strong><span id="publicWorkAuthor"></span></div>
+        <button class="action-button" id="copyPublicLink" type="button">Copy link</button>
+      </section>
       <div class="canvas-frame" id="canvasFrame">
         <canvas id="board" aria-label="Whiteboard drawing canvas" tabindex="0"></canvas>
         <canvas id="selectionOverlay" aria-hidden="true"></canvas>
@@ -179,6 +184,24 @@
     </main>
   </div>
 
+  <div class="modal-backdrop" id="publishModal" hidden>
+    <form class="dialog publish-dialog" id="publishForm">
+      <div class="publish-dialog-heading"><h2 id="publishDialogTitle">Publish your work</h2><button class="dialog-close" id="closePublishModal" type="button" aria-label="Close">×</button></div>
+      <p class="publish-intro">Anyone with the public link will be able to view this work. Your original stays in your Library.</p>
+      <label for="publishTitle">Work title</label>
+      <input id="publishTitle" name="title" maxlength="80" required placeholder="Give your work a title">
+      <label for="publishPublicId">Public ID</label>
+      <div class="public-id-input"><span>/?work=</span><input id="publishPublicId" name="publicId" minlength="3" maxlength="48" pattern="[a-zA-Z0-9]+([_-][a-zA-Z0-9]+)*" required placeholder="my-whiteboard"></div>
+      <p class="publish-hint">3–48 characters. Use letters, numbers, hyphens or underscores. Previous links will keep working if you change this ID.</p>
+      <p class="publish-feedback" id="publishFeedback" role="status" aria-live="polite"></p>
+      <div class="published-link-row" id="publishedLinkRow" hidden><span id="publishedLinkText"></span><button class="modal-button" id="copyPublishedLink" type="button">Copy link</button></div>
+      <div class="dialog-actions">
+        <button class="modal-button danger" id="unpublishButton" type="button" hidden>Unpublish</button>
+        <button class="modal-button" id="cancelPublish" type="button">Cancel</button>
+        <button class="modal-button primary" id="confirmPublish" type="submit">Publish</button>
+      </div>
+    </form>
+  </div>
   <div class="modal-backdrop" id="accountModal" hidden>
     <section class="dialog account-dialog" role="dialog" aria-modal="true" aria-labelledby="accountTitle">
       <div class="account-dialog-heading"><h2 id="accountTitle">Your account</h2><button class="dialog-close" id="closeAccountModal" type="button" aria-label="Close">×</button></div>
