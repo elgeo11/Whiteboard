@@ -1007,7 +1007,7 @@
     try {
       const file = await getSavedFile(fileId);
       if (!file) throw new Error('This file no longer exists.');
-      const normalized = window.SimpleWhiteboardDocument.normalize(file.document, file.dataUrl);
+      const normalized = window.SimpleWhiteboardDocument.normalize(file.document, file.dataUrl, canvas.width, canvas.height);
       const previewDataUrl = window.SimpleWhiteboardDocument.getPreviewDataUrl(normalized.document);
       if (!previewDataUrl) throw new Error('This drawing has no supported preview.');
       await renderImage(previewDataUrl);
