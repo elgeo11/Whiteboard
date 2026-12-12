@@ -137,6 +137,25 @@
     throw new TypeError('This file is not a supported SimpleWhiteboard document.');
   }
 
+  function createDocument(width, height, elements, editability) {
+    if (!validDimensions(width, height) || !Array.isArray(elements) || elements.length > MAX_ELEMENTS) {
+      throw new TypeError('Invalid document dimensions or element collection.');
+    }
+    const documentData = {
+      format: FORMAT,
+      formatVersion: FORMAT_VERSION,
+      id: makeId(),
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      canvas: { width, height, background: '#ffffff' },
+      editability: editability || (elements.some(element => element.type === 'image' || element.type === 'fill') ? 'mixed' : 'native'),
+      elements: JSON.parse(JSON.stringify(elements))
+    };
+    const result = validate(documentData);
+    if (!result.valid) throw new TypeError(result.reason);
+    return documentData;
+  }
+
   function getPreviewDataUrl(documentData) {
     if (!isDocument(documentData)) return null;
     const image = documentData.elements.find(item =>
@@ -148,6 +167,7 @@
     format: FORMAT,
     formatVersion: FORMAT_VERSION,
     fromLegacyImage,
+    createDocument,
     normalize,
     getPreviewDataUrl,
     validate,
