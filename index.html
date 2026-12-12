@@ -53,6 +53,9 @@
         <button class="tool-button abc-tool-button" id="letterToolToggle" type="button" aria-label="Letter input off" aria-pressed="false" title="Letter input: press A–Z to insert at the cursor">
           <span aria-hidden="true">ABC</span>
         </button>
+        <button class="tool-button shapes-tool-button" id="shapeTool" type="button" aria-label="Shapes" aria-haspopup="true" aria-expanded="false" title="Shapes">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><circle cx="17" cy="6.5" r="3.5"/><path d="m13 21 4-8 4 8Z"/></svg>
+        </button>
       </div>
 
       <span class="divider" aria-hidden="true"></span>
@@ -98,6 +101,30 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"/></svg>
       </button>
     </section>
+
+    <div class="shape-picker" id="shapePicker" role="dialog" aria-label="Choose a shape" hidden>
+      <div class="shape-picker-heading">Shapes</div>
+      <div class="shape-picker-grid">
+        <button type="button" data-shape="line" title="Line"><span class="shape-glyph">／</span><span>Line</span></button>
+        <button type="button" data-shape="arrow" title="Arrow"><span class="shape-glyph">↗</span><span>Arrow</span></button>
+        <button type="button" data-shape="doubleArrow" title="Double arrow"><span class="shape-glyph">↔</span><span>Double arrow</span></button>
+        <button type="button" data-shape="rectangle" title="Rectangle"><span class="shape-glyph">□</span><span>Rectangle</span></button>
+        <button type="button" data-shape="roundedRectangle" title="Rounded rectangle"><span class="shape-glyph">▢</span><span>Rounded rectangle</span></button>
+        <button type="button" data-shape="square" title="Square"><span class="shape-glyph">▣</span><span>Square</span></button>
+        <button type="button" data-shape="ellipse" title="Ellipse"><span class="shape-glyph">⬭</span><span>Ellipse</span></button>
+        <button type="button" data-shape="circle" title="Circle"><span class="shape-glyph">○</span><span>Circle</span></button>
+        <button type="button" data-shape="triangle" title="Triangle"><span class="shape-glyph">△</span><span>Triangle</span></button>
+        <button type="button" data-shape="rightTriangle" title="Right triangle"><span class="shape-glyph">◺</span><span>Right triangle</span></button>
+        <button type="button" data-shape="diamond" title="Diamond"><span class="shape-glyph">◇</span><span>Diamond</span></button>
+        <button type="button" data-shape="pentagon" title="Pentagon"><span class="shape-glyph">⬠</span><span>Pentagon</span></button>
+        <button type="button" data-shape="hexagon" title="Hexagon"><span class="shape-glyph">⬡</span><span>Hexagon</span></button>
+        <button type="button" data-shape="star" title="Star"><span class="shape-glyph">☆</span><span>Star</span></button>
+        <button type="button" data-shape="heart" title="Heart"><span class="shape-glyph">♡</span><span>Heart</span></button>
+        <button type="button" data-shape="speechBubble" title="Speech bubble"><span class="shape-glyph">▱</span><span>Speech bubble</span></button>
+        <button type="button" data-shape="cloud" title="Cloud"><span class="shape-glyph">☁</span><span>Cloud</span></button>
+      </div>
+      <div class="shape-picker-hint">Drag on the canvas to draw</div>
+    </div>
 
     <main class="workspace" id="editorView" aria-label="Drawing area">
       <div class="canvas-frame" id="canvasFrame">
