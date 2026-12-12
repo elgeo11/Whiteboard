@@ -403,3 +403,34 @@ canvas.bucket-cursor { cursor:crosshair; }
 .shape-picker-hint { margin:10px 2px 0; padding-top:9px; border-top:1px solid var(--line); color:var(--muted); font-size:10px; }
 canvas.shape-cursor { cursor:crosshair; }
 body.dark-mode .shape-picker { box-shadow:0 12px 34px #0006; }
+
+
+/* Compact, collapsible colour palette */
+.palette-toggle {
+  display:grid;
+  flex:0 0 28px;
+  place-items:center;
+  width:28px;
+  height:30px;
+  padding:0;
+  border:1px solid var(--line);
+  border-radius:4px;
+  color:var(--muted);
+  background:var(--panel);
+  cursor:pointer;
+  transition:background-color .16s ease, color .16s ease, border-color .16s ease;
+}
+.palette-toggle:hover { color:var(--ink); border-color:var(--accent); background:var(--accent-soft); }
+.palette-toggle svg {
+  width:17px;
+  height:17px;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:2;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  transition:transform .18s ease;
+}
+.palette-toggle.expanded svg { transform:rotate(90deg); }
+.palette-controls { display:flex; flex:0 0 auto; align-items:center; gap:9px; }
+.palette-controls[hidden] { display:none !important; }
