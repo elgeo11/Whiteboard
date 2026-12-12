@@ -1,11 +1,6 @@
-// Browser-safe Supabase project configuration.
-// Replace these two placeholders with the Project URL and publishable key
-// from your Supabase project's Connect / API Keys settings.
-// A publishable (sb_publishable_...) or legacy anon key is intended for browser
-// use when Row Level Security is correctly enabled.
-// NEVER put a service_role or secret key in this file.
-
+// Public browser configuration for the SimpleWhiteboard Supabase project.
+// The publishable key is intended for client-side use. Never put a secret/service_role key here.
 window.SIMPLE_WHITEBOARD_SUPABASE_CONFIG = Object.freeze({
-  url: '',
-  publishableKey: ''
+  url: 'https://uphozjkishhvainwsxwm.supabase.co',
+  publishableKey: 'sb_publishable_S96tcfHTc8uUmk1vjnmX2Q_X5FWF8mB'
 });
