@@ -80,3 +80,28 @@ that fill operation, while later operations can again be stored as native
 elements. The current canvas still uses a raster surface for live interaction;
 object-level selection, moving, resizing and deletion are separate future
 editing capabilities.
+
+
+## Publishing workflow
+
+The browser app now supports publishing saved Library projects.
+
+1. Sign in or create an account. Usernames are unique and are created with the Auth account.
+2. Save the drawing to the local Library.
+3. Open the drawing on Canvas and choose **Publish**.
+4. Set a public title and a unique public ID. The app checks both current IDs and reserved aliases.
+5. The app uploads a structured `simplewhiteboard.document` JSON file and a PNG preview into the private Storage buckets, appends a version row, and then marks the work as published.
+6. Share the generated URL. Public viewers can open it without signing in.
+7. Reopen **Publish** on the same saved project to publish a new version or unpublish it.
+
+Publishing is manual: local edits do not change the public version until **Republish changes** is selected. Changing a public ID retains the previous ID as an alias, so older links redirect to the current ID. Unpublishing makes the work and its stored version unavailable to public visitors.
+
+The local-project-to-published-work association is stored in this browser's local storage. If browser storage is cleared or the project is opened on another device, the current version of this first publishing implementation does not automatically reconnect that local project to its remote published work.
+
+Public URLs use the app's current origin with a `?work=<public-id>` query parameter. Configure the Supabase Auth Site URL and redirect allowlist for the actual deployed site before production use. Local Live Server URLs are suitable for development and testing only.
+
+## Current publishing scope
+
+- Public viewing renders the structured document, including its native strokes, shapes and text, rather than relying only on the preview PNG.
+- Raster checkpoints (for example, bucket-fill content) remain raster elements inside the document.
+- Account profile editing, Explore discovery, public profile pages, copying another user's work into the Library, moderation/report UI, and administrator tools are later milestones.
