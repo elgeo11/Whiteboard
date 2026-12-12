@@ -127,6 +127,17 @@ button { -webkit-tap-highlight-color: transparent; }
 #accountForm { display:flex; flex-direction:column; gap:8px; }
 #accountForm label { margin-top:5px; color:var(--ink); font-size:12px; font-weight:600; }
 #accountForm input { width:100%; min-height:38px; border:1px solid var(--line); border-radius:5px; padding:8px 10px; background:var(--panel); color:var(--ink); font:inherit; font-size:13px; }
+
+.password-input-wrap { position:relative; display:flex; align-items:center; width:100%; }
+#accountForm .password-input-wrap input { padding-right:44px; }
+.password-visibility { position:absolute; right:5px; top:50%; transform:translateY(-50%); display:grid; place-items:center; width:34px; height:32px; padding:0; border:0; border-radius:4px; color:var(--muted); background:transparent; cursor:pointer; }
+.password-visibility:hover { color:var(--ink); background:var(--workspace); }
+.password-visibility:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+.password-visibility svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+.password-visibility .eye-closed { display:none; }
+.password-visibility[aria-pressed="true"] .eye-open { display:none; }
+.password-visibility[aria-pressed="true"] .eye-closed { display:block; }
+
 .account-feedback { min-height:18px; margin:4px 0 0; color:var(--muted); font-size:12px; line-height:1.45; }
 .account-feedback.error { color:var(--danger); }
 .account-feedback.success { color:#27865b; }
