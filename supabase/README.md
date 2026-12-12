@@ -61,3 +61,17 @@ The app loads the Supabase v2 SDK from jsDelivr, followed by `supabase-config.js
 ## Important implementation boundary
 
 Phase 1 establishes the backend foundation only. It does not yet add sign-up/login screens, publishing controls, Explore, structured drawing serialization or publication APIs. Those belong to later phases.
+
+## Structured drawing documents
+
+The browser editor uses the versioned `simplewhiteboard.document` JSON envelope
+(`formatVersion: 1`). It separates canvas metadata and ordered elements from the
+PNG preview/export. Existing IndexedDB records containing only `dataUrl` are
+migrated lazily when opened and retained as locked image elements with
+`editability: "image-based"`. This preserves old drawings without claiming
+that flattened artwork is native editable strokes.
+
+The document envelope reserves typed element kinds for future native strokes,
+shapes, text, images and fills. Native element creation and editing are a
+subsequent editor capability; Phase 2's initial format layer does not convert
+legacy pixels into editable vector geometry.
