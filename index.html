@@ -10,6 +10,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="supabase-config.js" defer></script>
   <script src="supabase-client.js" defer></script>
+  <script src="publishing.js" defer></script>
   <script src="document-format.js" defer></script>
   <script src="magic-pen.js" defer></script>
   <script src="script.js" defer></script>
@@ -22,7 +23,7 @@
         <button class="page-tab active" id="canvasTab" type="button" aria-selected="true">Canvas</button>
         <button class="page-tab" id="libraryTab" type="button" aria-selected="false">Library</button>
       </nav>
-      <div class="appbar-tools"><button class="theme-toggle" id="themeToggle" type="button" aria-label="Switch to dark mode" title="Toggle dark mode"><span class="theme-icon" aria-hidden="true">☾</span></button></div>
+      <div class="appbar-tools"><button class="account-button" id="accountButton" type="button">Sign in</button><button class="theme-toggle" id="themeToggle" type="button" aria-label="Switch to dark mode" title="Toggle dark mode"><span class="theme-icon" aria-hidden="true">☾</span></button></div>
       <div class="app-actions" id="editorActions">
         <span class="current-file" id="currentFile">Untitled</span>
         <button class="action-button" id="newBtn" type="button">New</button>
@@ -178,6 +179,27 @@
     </main>
   </div>
 
+  <div class="modal-backdrop" id="accountModal" hidden>
+    <section class="dialog account-dialog" role="dialog" aria-modal="true" aria-labelledby="accountTitle">
+      <div class="account-dialog-heading"><h2 id="accountTitle">Your account</h2><button class="dialog-close" id="closeAccountModal" type="button" aria-label="Close">×</button></div>
+      <p class="account-intro" id="accountIntro">Sign in or create an account to publish your work.</p>
+      <div class="account-mode-switch" id="accountModeSwitch">
+        <button class="account-mode active" id="signInMode" type="button">Sign in</button>
+        <button class="account-mode" id="signUpMode" type="button">Create account</button>
+      </div>
+      <form id="accountForm">
+        <div id="usernameField" hidden><label for="accountUsername">Username</label><input id="accountUsername" name="username" minlength="3" maxlength="24" pattern="[a-zA-Z0-9_]{3,24}" autocomplete="username" placeholder="your_username"></div>
+        <label for="accountEmail">Email</label><input id="accountEmail" name="email" type="email" autocomplete="email" required placeholder="you@example.com">
+        <label for="accountPassword">Password</label><input id="accountPassword" name="password" type="password" minlength="8" autocomplete="current-password" required placeholder="At least 8 characters">
+        <p class="account-feedback" id="accountFeedback" role="status" aria-live="polite"></p>
+        <div class="dialog-actions"><button class="modal-button primary" id="accountSubmit" type="submit">Sign in</button></div>
+      </form>
+      <div class="account-signed-in" id="accountSignedIn" hidden>
+        <div class="account-identity"><strong id="accountDisplayName"></strong><span id="accountEmailDisplay"></span></div>
+        <button class="modal-button" id="signOutButton" type="button">Sign out</button>
+      </div>
+    </section>
+  </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <div class="modal-backdrop" id="saveModal" hidden>
