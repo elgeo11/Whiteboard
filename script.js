@@ -1586,6 +1586,39 @@
     });
   }
 
+  window.simpleWhiteboardEditor = Object.freeze({
+    getDocument() {
+      return createWhiteboardDocument(canvas.width, canvas.height);
+    },
+    getPreviewDataUrl() {
+      return canvas.toDataURL('image/png');
+    },
+    getProjectId() {
+      return currentProjectId;
+    },
+    getProjectName() {
+      return currentProjectName || currentFileName || 'Untitled';
+    },
+    async showPublicWork(documentData, title, author) {
+      document.body.classList.add('public-view');
+      document.getElementById('drawingToolbar').hidden = true;
+      document.getElementById('editorActions').hidden = true;
+      document.getElementById('canvasTab').hidden = true;
+      document.getElementById('libraryTab').hidden = true;
+      document.getElementById('publicWorkBar').hidden = false;
+      document.getElementById('publicWorkTitle').textContent = title || 'Untitled work';
+      document.getElementById('publicWorkAuthor').textContent = author ? 'by @' + author : 'Public work';
+      showPage('canvas');
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      resizeCanvas(false);
+      documentElements = cloneDocumentElements(documentData.elements);
+      await renderDocument(documentData);
+      setTool('pen');
+      document.getElementById('currentFile').textContent = title || 'Public work';
+      document.title = (title || 'Public work') + ' — SimpleWhiteboard';
+    }
+  });
+
   applySavedTheme();
   updateBrushPreview();
   resizeCanvas(false);
