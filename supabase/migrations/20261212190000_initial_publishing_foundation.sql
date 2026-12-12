@@ -4,8 +4,6 @@
 
 begin;
 
-create extension if not exists pgcrypto with schema extensions;
-
 -- Keep updated_at consistent without relying on the browser clock.
 create or replace function public.set_updated_at()
 returns trigger
