@@ -186,6 +186,394 @@
     }
   });
 
+
+  // Publishing UI and public-link viewer.
+  const publishButton = document.getElementById('publishBtn');
+  const publishModal = document.getElementById('publishModal');
+  const publishForm = document.getElementById('publishForm');
+  const closePublishModal = document.getElementById('closePublishModal');
+  const cancelPublish = document.getElementById('cancelPublish');
+  const publishTitleInput = document.getElementById('publishTitle');
+  const publishIdInput = document.getElementById('publishPublicId');
+  const publishFeedback = document.getElementById('publishFeedback');
+  const confirmPublish = document.getElementById('confirmPublish');
+  const unpublishButton = document.getElementById('unpublishButton');
+  const publishDialogTitle = document.getElementById('publishDialogTitle');
+  const publishedLinkRow = document.getElementById('publishedLinkRow');
+  const publishedLinkText = document.getElementById('publishedLinkText');
+  const copyPublishedLink = document.getElementById('copyPublishedLink');
+  const copyPublicLink = document.getElementById('copyPublicLink');
+  let managedWork = null;
+  let latestPublicUrl = '';
+
+  function publishMessage(message, kind = '') {
+    publishFeedback.textContent = message;
+    publishFeedback.className = 'publish-feedback' + (kind ? ' ' + kind : '');
+  }
+
+  function slugify(value) {
+    return String(value || '').toLowerCase().trim()
+      .replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '')
+      .replace(/-{2,}/g, '-').slice(0, 40);
+  }
+
+  function makePublicId(title) {
+    const base = slugify(title) || 'whiteboard';
+    const suffix = Math.random().toString(36).slice(2, 7);
+    return (base.slice(0, 41) + '-' + suffix).slice(0, 48);
+  }
+
+  function publicUrl(publicId) {
+    const url = new URL(window.location.href);
+    url.search = '';
+    url.hash = '';
+    url.searchParams.set('work', publicId);
+    return url.toString();
+  }
+
+  async function copyText(value) {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(value);
+      } else {
+        const input = document.createElement('textarea');
+        input.value = value;
+        input.style.position = 'fixed';
+        input.style.opacity = '0';
+        document.body.appendChild(input);
+        input.select();
+        const copied = document.execCommand('copy');
+        input.remove();
+        if (!copied) throw new Error('Clipboard access is unavailable.');
+      }
+      return true;
+    } catch (error) {
+      console.error('[SimpleWhiteboard] Copy failed:', error);
+      return false;
+    }
+  }
+
+  function mappingKey(userId, projectId) {
+    return 'simplewhiteboard-published:' + userId + ':' + projectId;
+  }
+
+  function getMappedWorkId(projectId) {
+    try { return localStorage.getItem(mappingKey(currentUser.id, projectId)); }
+    catch (_) { return null; }
+  }
+
+  function setMappedWorkId(projectId, workId) {
+    try { localStorage.setItem(mappingKey(currentUser.id, projectId), workId); }
+    catch (error) { console.warn('[SimpleWhiteboard] Could not store local publishing link:', error); }
+  }
+
+  async function findPublicIdConflict(publicId, ownWorkId) {
+    const { data: work, error: workError } = await client.from('works')
+      .select('id').ilike('public_id', publicId).maybeSingle();
+    if (workError) throw workError;
+    if (work && work.id !== ownWorkId) return true;
+    const { data: alias, error: aliasError } = await client.from('work_id_aliases')
+      .select('id, work_id').ilike('old_public_id', publicId).maybeSingle();
+    if (aliasError) throw aliasError;
+    return Boolean(alias);
+  }
+
+  async function openPublishDialog() {
+    if (!client || !currentUser) {
+      publishMessage('Sign in before publishing your work.', 'error');
+      button.click();
+      return;
+    }
+    const editor = window.simpleWhiteboardEditor;
+    const projectId = editor?.getProjectId();
+    if (!projectId) {
+      publishMessage('Save this drawing to your Library first, then publish it.', 'error');
+      publishModal.hidden = false;
+      publishForm.hidden = true;
+      publishDialogTitle.textContent = 'Save your work first';
+      confirmPublish.hidden = true;
+      unpublishButton.hidden = true;
+      return;
+    }
+
+    publishModal.hidden = false;
+    publishForm.hidden = false;
+    publishDialogTitle.textContent = 'Publish your work';
+    confirmPublish.hidden = false;
+    confirmPublish.disabled = false;
+    confirmPublish.textContent = 'Publish';
+    unpublishButton.hidden = true;
+    publishedLinkRow.hidden = true;
+    publishMessage('');
+    const title = editor.getProjectName();
+    publishTitleInput.value = title === 'Untitled' ? '' : title;
+    managedWork = null;
+
+    try {
+      const mappedId = getMappedWorkId(projectId);
+      if (mappedId) {
+        const { data, error } = await client.from('works')
+          .select('id, title, public_id, status, published_at')
+          .eq('id', mappedId).eq('owner_id', currentUser.id).maybeSingle();
+        if (error) throw error;
+        managedWork = data;
+      }
+      if (managedWork) {
+        publishTitleInput.value = managedWork.title;
+        publishIdInput.value = managedWork.public_id;
+        publishDialogTitle.textContent = managedWork.status === 'published' ? 'Manage published work' : 'Publish your work';
+        confirmPublish.textContent = managedWork.status === 'published' ? 'Republish changes' : 'Publish';
+        unpublishButton.hidden = managedWork.status !== 'published';
+        if (managedWork.status === 'published') {
+          latestPublicUrl = publicUrl(managedWork.public_id);
+          publishedLinkText.textContent = latestPublicUrl;
+          publishedLinkRow.hidden = false;
+          publishMessage('This work is public. Changes to your local drawing are not published until you republish.', 'success');
+        }
+      } else {
+        publishIdInput.value = makePublicId(title);
+      }
+    } catch (error) {
+      publishMessage(error.message || 'Could not load publishing details.', 'error');
+    }
+    publishTitleInput.focus();
+  }
+
+  async function publishCurrentWork(event) {
+    event.preventDefault();
+    if (!client || !currentUser) {
+      publishMessage('Sign in before publishing your work.', 'error');
+      return;
+    }
+    const editor = window.simpleWhiteboardEditor;
+    const projectId = editor?.getProjectId();
+    if (!projectId) {
+      publishMessage('Save this drawing to your Library first.', 'error');
+      return;
+    }
+    const title = publishTitleInput.value.trim();
+    const publicId = publishIdInput.value.trim().toLowerCase();
+    if (!title || title.length > 80) {
+      publishMessage('Enter a title between 1 and 80 characters.', 'error');
+      return;
+    }
+    if (!/^[a-z0-9]+([_-][a-z0-9]+)*$/.test(publicId) || publicId.length < 3 || publicId.length > 48) {
+      publishMessage('Use 3–48 characters: letters, numbers, hyphens or underscores.', 'error');
+      return;
+    }
+
+    confirmPublish.disabled = true;
+    unpublishButton.disabled = true;
+    confirmPublish.textContent = managedWork?.status === 'published' ? 'Publishing update…' : 'Publishing…';
+    publishMessage('Preparing your drawing…');
+    let workId = managedWork?.id || null;
+    let createdWork = false;
+    let versionId = null;
+    let documentPath = null;
+    let previewPath = null;
+    let uploadedDocument = false;
+    let uploadedPreview = false;
+    let insertedVersion = false;
+    try {
+      const conflict = await findPublicIdConflict(publicId, workId);
+      if (conflict && (!managedWork || publicId !== managedWork.public_id)) {
+        throw new Error('That public ID is already in use. Choose another one.');
+      }
+
+      if (!workId) {
+        const { data, error } = await client.from('works').insert({
+          owner_id: currentUser.id,
+          title,
+          public_id: publicId,
+          status: 'draft'
+        }).select('id, title, public_id, status').single();
+        if (error) throw error;
+        workId = data.id;
+        managedWork = data;
+        createdWork = true;
+      }
+
+      const documentData = editor.getDocument();
+      const previewDataUrl = editor.getPreviewDataUrl();
+      const documentBlob = new Blob([JSON.stringify(documentData)], { type: 'application/json' });
+      const previewBlob = await (await fetch(previewDataUrl)).blob();
+      if (documentBlob.size > 10 * 1024 * 1024) throw new Error('This drawing is too large to publish (maximum 10 MB).');
+      if (previewBlob.size > 2 * 1024 * 1024) throw new Error('The preview image is too large to publish (maximum 2 MB).');
+
+      const { data: previousVersions, error: versionsError } = await client.from('work_versions')
+        .select('version_number').eq('work_id', workId)
+        .order('version_number', { ascending: false }).limit(1);
+      if (versionsError) throw versionsError;
+      const versionNumber = (previousVersions?.[0]?.version_number || 0) + 1;
+      versionId = crypto.randomUUID();
+      const basePath = currentUser.id + '/' + workId + '/' + versionId;
+      documentPath = basePath + '/document.json';
+      previewPath = basePath + '/preview.png';
+
+      publishMessage('Uploading the editable drawing and preview…');
+      const { error: documentUploadError } = await client.storage.from('work-documents')
+        .upload(documentPath, documentBlob, { contentType: 'application/json', cacheControl: '3600', upsert: false });
+      if (documentUploadError) throw documentUploadError;
+      uploadedDocument = true;
+      const { error: previewUploadError } = await client.storage.from('work-previews')
+        .upload(previewPath, previewBlob, { contentType: 'image/png', cacheControl: '3600', upsert: false });
+      if (previewUploadError) throw previewUploadError;
+      uploadedPreview = true;
+
+      const { error: versionError } = await client.from('work_versions').insert({
+        id: versionId,
+        work_id: workId,
+        version_number: versionNumber,
+        document_path: documentPath,
+        preview_path: previewPath,
+        document_format_version: documentData.formatVersion,
+        created_by: currentUser.id
+      });
+      if (versionError) throw versionError;
+      insertedVersion = true;
+
+      const previousPublicId = managedWork?.public_id;
+      if (previousPublicId && previousPublicId !== publicId) {
+        const { error: aliasError } = await client.from('work_id_aliases').insert({
+          work_id: workId,
+          old_public_id: previousPublicId
+        });
+        if (aliasError) throw aliasError;
+      }
+
+      const now = new Date().toISOString();
+      const { error: updateError } = await client.from('works').update({
+        title,
+        public_id: publicId,
+        status: 'published',
+        published_version_id: versionId,
+        published_at: now
+      }).eq('id', workId).eq('owner_id', currentUser.id);
+      if (updateError) throw updateError;
+
+      managedWork = { id: workId, title, public_id: publicId, status: 'published', published_at: now };
+      setMappedWorkId(projectId, workId);
+      latestPublicUrl = publicUrl(publicId);
+      publishedLinkText.textContent = latestPublicUrl;
+      publishedLinkRow.hidden = false;
+      publishDialogTitle.textContent = 'Your work is published';
+      confirmPublish.textContent = 'Republish changes';
+      unpublishButton.hidden = false;
+      publishMessage('Published successfully. Your public link is ready to share.', 'success');
+    } catch (error) {
+      if (insertedVersion && versionId) await client.from('work_versions').delete().eq('id', versionId);
+      if (uploadedPreview && previewPath) await client.storage.from('work-previews').remove([previewPath]);
+      if (uploadedDocument && documentPath) await client.storage.from('work-documents').remove([documentPath]);
+      if (createdWork && workId) await client.from('works').delete().eq('id', workId);
+      publishMessage(error.message || 'Could not publish this work.', 'error');
+    } finally {
+      confirmPublish.disabled = false;
+      unpublishButton.disabled = false;
+      if (managedWork?.status === 'published') confirmPublish.textContent = 'Republish changes';
+      else confirmPublish.textContent = 'Publish';
+    }
+  }
+
+  async function unpublishCurrentWork() {
+    if (!managedWork || !currentUser || managedWork.status !== 'published') return;
+    if (!window.confirm('Unpublish this work? Its public link will stop displaying it.')) return;
+    unpublishButton.disabled = true;
+    try {
+      const { error } = await client.from('works').update({
+        status: 'unpublished',
+        published_version_id: null,
+        published_at: null
+      }).eq('id', managedWork.id).eq('owner_id', currentUser.id);
+      if (error) throw error;
+      managedWork.status = 'unpublished';
+      unpublishButton.hidden = true;
+      confirmPublish.textContent = 'Publish again';
+      publishMessage('Your work is now unpublished. You can publish it again at any time.', 'success');
+    } catch (error) {
+      publishMessage(error.message || 'Could not unpublish this work.', 'error');
+    } finally {
+      unpublishButton.disabled = false;
+    }
+  }
+
+  async function resolvePublicWork(publicId) {
+    const { data: directWork, error: directError } = await client.from('works')
+      .select('id, title, public_id, owner_id, published_version_id, published_at')
+      .eq('public_id', publicId).eq('status', 'published').maybeSingle();
+    if (directError) throw directError;
+    if (directWork) return directWork;
+
+    const { data: alias, error: aliasError } = await client.from('work_id_aliases')
+      .select('work_id').eq('old_public_id', publicId).maybeSingle();
+    if (aliasError) throw aliasError;
+    if (!alias) return null;
+    const { data: aliasedWork, error: workError } = await client.from('works')
+      .select('id, title, public_id, owner_id, published_version_id, published_at')
+      .eq('id', alias.work_id).eq('status', 'published').maybeSingle();
+    if (workError) throw workError;
+    if (aliasedWork) {
+      const url = new URL(window.location.href);
+      url.searchParams.set('work', aliasedWork.public_id);
+      history.replaceState(null, '', url);
+    }
+    return aliasedWork;
+  }
+
+  async function loadPublicWork() {
+    const requestedId = new URL(window.location.href).searchParams.get('work');
+    if (!requestedId) return;
+    document.body.classList.add('public-view');
+    document.getElementById('drawingToolbar').hidden = true;
+    document.getElementById('editorActions').hidden = true;
+    document.getElementById('canvasTab').hidden = true;
+    document.getElementById('libraryTab').hidden = true;
+    document.getElementById('publicWorkBar').hidden = false;
+    document.getElementById('publicWorkTitle').textContent = 'Loading public work…';
+    document.getElementById('publicWorkAuthor').textContent = '';
+    try {
+      if (!client) throw new Error('Public work services are temporarily unavailable.');
+      const work = await resolvePublicWork(requestedId);
+      if (!work) throw new Error('This public work could not be found. It may have been unpublished or the link may be incorrect.');
+      if (!work.published_version_id) throw new Error('This work does not have a published version.');
+      const { data: version, error: versionError } = await client.from('work_versions')
+        .select('document_path, document_format_version').eq('id', work.published_version_id).maybeSingle();
+      if (versionError) throw versionError;
+      if (!version) throw new Error('The published version is unavailable.');
+      const { data: file, error: downloadError } = await client.storage.from('work-documents').download(version.document_path);
+      if (downloadError) throw downloadError;
+      const rawDocument = JSON.parse(await file.text());
+      const normalized = window.SimpleWhiteboardDocument.normalize(rawDocument, null, 1600, 900);
+      const { data: profile } = await client.from('profiles')
+        .select('username, display_name').eq('id', work.owner_id).maybeSingle();
+      await window.simpleWhiteboardEditor.showPublicWork(
+        normalized.document, work.title, profile?.username || profile?.display_name || ''
+      );
+      latestPublicUrl = publicUrl(work.public_id);
+      copyPublicLink.addEventListener('click', async () => {
+        const copied = await copyText(latestPublicUrl);
+        copyPublicLink.textContent = copied ? 'Copied' : 'Copy failed';
+      }, { once: true });
+    } catch (error) {
+      document.getElementById('publicWorkTitle').textContent = 'Unable to display this work';
+      document.getElementById('publicWorkAuthor').textContent = error.message || 'Please check the link and try again.';
+      document.getElementById('copyPublicLink').hidden = true;
+      console.error('[SimpleWhiteboard] Public work loading failed:', error);
+    }
+  }
+
+  publishButton.addEventListener('click', openPublishDialog);
+  publishForm.addEventListener('submit', publishCurrentWork);
+  closePublishModal.addEventListener('click', () => { publishModal.hidden = true; });
+  cancelPublish.addEventListener('click', () => { publishModal.hidden = true; });
+  publishModal.addEventListener('click', event => { if (event.target === publishModal) publishModal.hidden = true; });
+  unpublishButton.addEventListener('click', unpublishCurrentWork);
+  copyPublishedLink.addEventListener('click', async () => {
+    const copied = await copyText(latestPublicUrl);
+    publishMessage(copied ? 'Link copied to clipboard.' : 'Could not copy the link. You can select and copy it manually.', copied ? 'success' : 'error');
+  });
+
+  loadPublicWork();
+
   if (!client) {
     button.disabled = true;
     button.title = 'Supabase account services are unavailable';
