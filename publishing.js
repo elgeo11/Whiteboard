@@ -461,10 +461,18 @@
       unpublishButton.hidden = false;
       publishMessage('Published successfully. Your public link is ready to share.', 'success');
     } catch (error) {
-      if (insertedVersion && versionId) await client.from('work_versions').delete().eq('id', versionId);
-      if (uploadedPreview && previewPath) await client.storage.from('work-previews').remove([previewPath]);
-      if (uploadedDocument && documentPath) await client.storage.from('work-documents').remove([documentPath]);
-      if (createdWork && workId) await client.from('works').delete().eq('id', workId);
+      if (createdWork && workId) {
+        // Deleting a newly-created work cascades its just-created version row.
+        await client.from('works').delete().eq('id', workId);
+      }
+      // Existing work versions are append-only under the current RLS policy.
+      // Keep their uploaded objects together if the final publish update fails.
+      if ((!insertedVersion || createdWork) && uploadedPreview && previewPath) {
+        await client.storage.from('work-previews').remove([previewPath]);
+      }
+      if ((!insertedVersion || createdWork) && uploadedDocument && documentPath) {
+        await client.storage.from('work-documents').remove([documentPath]);
+      }
       publishMessage(error.message || 'Could not publish this work.', 'error');
     } finally {
       confirmPublish.disabled = false;
