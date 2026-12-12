@@ -227,6 +227,7 @@ grant select on public.work_versions to anon, authenticated;
 grant insert on public.work_versions to authenticated;
 
 grant select on public.work_id_aliases to anon, authenticated;
+grant insert on public.work_id_aliases to authenticated;
 
 grant insert, select on public.reports to authenticated;
 
@@ -305,6 +306,17 @@ using (
     select 1 from public.works w
     where w.id = work_id
       and (w.status = 'published' or w.owner_id = (select auth.uid()))
+  )
+);
+
+create policy "Owners create aliases for their own works"
+on public.work_id_aliases for insert
+to authenticated
+with check (
+  exists (
+    select 1 from public.works w
+    where w.id = work_id
+      and w.owner_id = (select auth.uid())
   )
 );
 
