@@ -306,6 +306,14 @@
       } else if (element.type === 'stroke') {
         const points = element.points;
         if (!points.length) continue;
+        if (element.tool === 'magic-pen' && window.MagicPenEnhancer) {
+          window.MagicPenEnhancer.draw({
+            points: points.map(point => ({ x: point.x * scaleX, y: point.y * scaleY })),
+            color: element.color,
+            size: element.size * (scaleX + scaleY) / 2
+          }, ctx, canvas, BACKGROUND);
+          continue;
+        }
         ctx.save();
         ctx.globalCompositeOperation = 'source-over';
         ctx.strokeStyle = element.tool === 'eraser' ? BACKGROUND : element.color;
