@@ -15,6 +15,8 @@
   const numberToolToggle = document.getElementById('numberToolToggle');
   const bucketTool = document.getElementById('bucketTool');
   const letterToolToggle = document.getElementById('letterToolToggle');
+  const shapeTool = document.getElementById('shapeTool');
+  const shapePicker = document.getElementById('shapePicker');
   const customColor = document.getElementById('customColor');
   const toast = document.getElementById('toast');
   const clearModal = document.getElementById('clearModal');
@@ -44,6 +46,9 @@
   let magicPenEnabled = false;
   let numberInputEnabled = false;
   let letterInputEnabled = false;
+  let selectedShape = 'rectangle';
+  let shapeStart = null;
+  let shapeBase = null;
   let activeStroke = null;
   let history = [];
   let historyIndex = -1;
@@ -201,14 +206,18 @@
     const isPen = tool === 'pen';
     const isEraser = tool === 'eraser';
     const isBucket = tool === 'bucket';
+    const isShape = tool === 'shape';
     penTool.classList.toggle('active', isPen);
     eraserTool.classList.toggle('active', isEraser);
     bucketTool.classList.toggle('active', isBucket);
+    shapeTool.classList.toggle('active', isShape);
     penTool.setAttribute('aria-pressed', String(isPen));
     eraserTool.setAttribute('aria-pressed', String(isEraser));
     bucketTool.setAttribute('aria-pressed', String(isBucket));
+    shapeTool.setAttribute('aria-pressed', String(isShape));
     canvas.classList.toggle('eraser-cursor', isEraser);
     canvas.classList.toggle('bucket-cursor', isBucket);
+    canvas.classList.toggle('shape-cursor', isShape);
     updateBrushPreview();
   }
 
@@ -339,6 +348,113 @@
     }
   }
 
+  function drawShape(context, shape, from, to) {
+    const scale = canvas.width / canvas.getBoundingClientRect().width;
+    const left = Math.min(from.x, to.x), top = Math.min(from.y, to.y);
+    const width = Math.abs(to.x - from.x), height = Math.abs(to.y - from.y);
+    const right = left + width, bottom = top + height;
+    const cx = (left + right) / 2, cy = (top + bottom) / 2;
+    const radius = Math.min(width, height) / 2;
+    const points = [];
+    const polygon = (sides, rotation = -Math.PI / 2, innerRatio = 1) => {
+      for (let i = 0; i < sides; i++) {
+        const angle = rotation + i * Math.PI * 2 / sides;
+        points.push({ x: cx + Math.cos(angle) * (width / 2) * innerRatio, y: cy + Math.sin(angle) * (height / 2) * innerRatio });
+      }
+    };
+    context.save();
+    context.globalCompositeOperation = 'source-over';
+    context.strokeStyle = color;
+    context.lineWidth = brushSize * scale;
+    context.lineCap = 'round';
+    context.lineJoin = 'round';
+    context.beginPath();
+
+    if (shape === 'line' || shape === 'arrow' || shape === 'doubleArrow') {
+      const angle = Math.atan2(to.y - from.y, to.x - from.x);
+      const head = Math.max(10 * scale, brushSize * 3.2 * scale);
+      context.moveTo(from.x, from.y);
+      context.lineTo(to.x, to.y);
+      const arrowHead = (x, y, direction) => {
+        context.moveTo(x, y);
+        context.lineTo(x - Math.cos(direction - .48) * head, y - Math.sin(direction - .48) * head);
+        context.moveTo(x, y);
+        context.lineTo(x - Math.cos(direction + .48) * head, y - Math.sin(direction + .48) * head);
+      };
+      if (shape === 'arrow' || shape === 'doubleArrow') arrowHead(to.x, to.y, angle);
+      if (shape === 'doubleArrow') arrowHead(from.x, from.y, angle + Math.PI);
+    } else if (shape === 'rectangle' || shape === 'square') {
+      const side = shape === 'square' ? Math.min(width, height) : null;
+      const w = side || width, h = side || height;
+      context.rect(from.x <= to.x ? from.x : from.x - (w - width), from.y <= to.y ? from.y : from.y - (h - height), w, h);
+    } else if (shape === 'roundedRectangle') {
+      context.roundRect(left, top, width, height, Math.min(16 * scale, width / 4, height / 4));
+    } else if (shape === 'ellipse' || shape === 'circle') {
+      context.ellipse(cx, cy, shape === 'circle' ? radius : width / 2, shape === 'circle' ? radius : height / 2, 0, 0, Math.PI * 2);
+    } else if (shape === 'triangle') {
+      points.push({x:cx,y:top},{x:right,y:bottom},{x:left,y:bottom});
+    } else if (shape === 'rightTriangle') {
+      points.push({x:left,y:top},{x:left,y:bottom},{x:right,y:bottom});
+    } else if (shape === 'diamond') {
+      points.push({x:cx,y:top},{x:right,y:cy},{x:cx,y:bottom},{x:left,y:cy});
+    } else if (shape === 'pentagon') {
+      polygon(5);
+    } else if (shape === 'hexagon') {
+      polygon(6, 0);
+    } else if (shape === 'star') {
+      for (let i = 0; i < 10; i++) {
+        const angle = -Math.PI / 2 + i * Math.PI / 5;
+        const r = i % 2 === 0 ? 1 : .43;
+        points.push({x:cx + Math.cos(angle) * width / 2 * r,y:cy + Math.sin(angle) * height / 2 * r});
+      }
+    } else if (shape === 'heart') {
+      context.moveTo(cx, bottom);
+      context.bezierCurveTo(left - width * .08, cy + height * .18, left + width * .02, top - height * .12, cx, top + height * .22);
+      context.bezierCurveTo(right - width * .02, top - height * .12, right + width * .08, cy + height * .18, cx, bottom);
+    } else if (shape === 'speechBubble') {
+      const tail = Math.min(width, height) * .2;
+      context.moveTo(left + width * .12, top);
+      context.lineTo(right - width * .12, top);
+      context.quadraticCurveTo(right, top, right, top + height * .12);
+      context.lineTo(right, bottom - tail - height * .12);
+      context.quadraticCurveTo(right, bottom - tail, right - width * .12, bottom - tail);
+      context.lineTo(left + width * .38, bottom - tail);
+      context.lineTo(left + width * .22, bottom);
+      context.lineTo(left + width * .2, bottom - tail);
+      context.lineTo(left + width * .12, bottom - tail);
+      context.quadraticCurveTo(left, bottom - tail, left, bottom - tail - height * .12);
+      context.lineTo(left, top + height * .12);
+      context.quadraticCurveTo(left, top, left + width * .12, top);
+    } else if (shape === 'cloud') {
+      context.moveTo(left + width * .2, bottom - height * .12);
+      context.bezierCurveTo(left - width * .03, bottom - height * .1, left, cy, left + width * .22, cy - height * .08);
+      context.bezierCurveTo(left + width * .22, top - height * .04, cx - width * .08, top - height * .08, cx + width * .02, top + height * .12);
+      context.bezierCurveTo(right - width * .08, top - height * .12, right + width * .08, cy + height * .02, right - width * .08, cy + height * .12);
+      context.bezierCurveTo(right + width * .08, bottom + height * .04, cx + width * .18, bottom + height * .04, cx, bottom - height * .08);
+      context.closePath();
+    }
+    if (points.length) {
+      context.moveTo(points[0].x, points[0].y);
+      for (let i = 1; i < points.length; i++) context.lineTo(points[i].x, points[i].y);
+      context.closePath();
+    }
+    context.stroke();
+    context.restore();
+  }
+
+  function showShapePicker() {
+    const rect = shapeTool.getBoundingClientRect();
+    shapePicker.hidden = false;
+    shapePicker.style.left = Math.max(8, Math.min(window.innerWidth - 300, rect.left)) + 'px';
+    shapePicker.style.top = Math.min(window.innerHeight - 360, rect.bottom + 7) + 'px';
+    shapeTool.setAttribute('aria-expanded', 'true');
+  }
+
+  function hideShapePicker() {
+    shapePicker.hidden = true;
+    shapeTool.setAttribute('aria-expanded', 'false');
+  }
+
   function fillBucket(point) {
     const width = canvas.width, height = canvas.height;
     const startX = Math.max(0, Math.min(width - 1, Math.floor(point.x)));
@@ -398,6 +514,15 @@
     canvas.setPointerCapture(event.pointerId);
     drawing = true;
     lastPoint = getCanvasPoint(event);
+    if (tool === 'shape') {
+      shapeStart = lastPoint;
+      shapeBase = document.createElement('canvas');
+      shapeBase.width = canvas.width;
+      shapeBase.height = canvas.height;
+      shapeBase.getContext('2d').drawImage(canvas, 0, 0);
+      drawShape(ctx, selectedShape, shapeStart, shapeStart);
+      return;
+    }
     activeStroke = {
       points: [lastPoint],
       before: magicPenEnabled && tool === 'pen' ? canvas.toDataURL('image/png') : null,
@@ -421,6 +546,12 @@
     if (!drawing) return;
     event.preventDefault();
     const point = getCanvasPoint(event);
+    if (tool === 'shape' && shapeBase && shapeStart) {
+      ctx.drawImage(shapeBase, 0, 0);
+      drawShape(ctx, selectedShape, shapeStart, point);
+      lastPoint = point;
+      return;
+    }
     if (activeStroke) {
       const previous = activeStroke.points[activeStroke.points.length - 1];
       if (Math.hypot(point.x - previous.x, point.y - previous.y) >= 1.2) activeStroke.points.push(point);
@@ -466,6 +597,17 @@
     drawing = false;
     lastPoint = null;
     if (event && canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+    if (tool === 'shape' && shapeBase && shapeStart) {
+      if (event) {
+        const endPoint = getCanvasPoint(event);
+        ctx.drawImage(shapeBase, 0, 0);
+        drawShape(ctx, selectedShape, shapeStart, endPoint);
+      }
+      shapeBase = null;
+      shapeStart = null;
+      saveHistory();
+      return;
+    }
     const stroke = activeStroke;
     activeStroke = null;
     if (stroke && stroke.before && stroke.points.length) {
@@ -1119,6 +1261,24 @@
     showToast(letterInputEnabled ? 'Letter input enabled' : 'Letter input disabled');
   });
   bucketTool.addEventListener('click', () => setTool(tool === 'bucket' ? 'pen' : 'bucket'));
+  shapeTool.addEventListener('click', () => {
+    if (shapePicker.hidden) showShapePicker();
+    else hideShapePicker();
+  });
+  shapePicker.querySelectorAll('[data-shape]').forEach(button => {
+    button.addEventListener('click', () => {
+      selectedShape = button.dataset.shape;
+      setTool('shape');
+      hideShapePicker();
+      showToast(button.title + ' selected — drag to draw');
+      canvas.focus({ preventScroll: true });
+    });
+  });
+  document.addEventListener('pointerdown', event => {
+    if (!shapePicker.hidden && !shapePicker.contains(event.target) && event.target !== shapeTool && !shapeTool.contains(event.target)) hideShapePicker();
+  });
+  window.addEventListener('resize', () => { if (!shapePicker.hidden) showShapePicker(); });
+  window.addEventListener('scroll', () => { if (!shapePicker.hidden) showShapePicker(); }, true);
   document.getElementById('colorGrid').addEventListener('click', (event) => {
     const swatch = event.target.closest('.color-swatch');
     if (swatch) setColor(swatch.dataset.color);
@@ -1175,6 +1335,8 @@
     if (key === 'escape' || code === 'Escape') {
       if (!saveModal.hidden) saveModal.hidden = true;
       if (!clearModal.hidden) clearModal.hidden = true;
+      if (!shapePicker.hidden) hideShapePicker();
+      if (tool === 'shape') setTool('pen');
       return;
     }
 
