@@ -1300,7 +1300,16 @@
     return;
   }
 
-  client.auth.onAuthStateChange((_event, session) => {
+  client.auth.onAuthStateChange((event, session) => {
+    if (event === 'PASSWORD_RECOVERY') {
+      modal.hidden = false;
+      signedInPanel.hidden = true;
+      form.hidden = false;
+      setMode('recovery');
+      passwordInput.value = '';
+      passwordConfirmInput.value = '';
+      passwordInput.focus();
+    }
     // Defer profile I/O outside Supabase's auth callback to avoid re-entrant
     // calls while its internal auth lock is held.
     Promise.resolve().then(() => refreshSession(session));
