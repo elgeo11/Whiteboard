@@ -832,36 +832,46 @@
 
   publicFollowButton.addEventListener('click', async () => {
     if (!currentUser) { openModal(); return; }
-    if (!viewedPublicCreator?.id || viewedPublicCreator.id === currentUser.id) return;
+    const userAtClick = currentUser;
+    const creatorAtClick = viewedPublicCreator;
+    if (!creatorAtClick?.id || creatorAtClick.id === userAtClick.id) return;
     publicFollowButton.disabled = true;
     try {
       const { data: existing, error: readError } = await client.from('profile_follows').select('followed_id')
-        .eq('follower_id',currentUser.id).eq('followed_id',viewedPublicCreator.id).maybeSingle();
+        .eq('follower_id',userAtClick.id).eq('followed_id',creatorAtClick.id).maybeSingle();
       if (readError) throw readError;
+      if (currentUser?.id !== userAtClick.id || viewedPublicCreator?.id !== creatorAtClick.id) return;
       const result = existing
-        ? await client.from('profile_follows').delete().eq('follower_id',currentUser.id).eq('followed_id',viewedPublicCreator.id)
-        : await client.from('profile_follows').insert({ follower_id:currentUser.id, followed_id:viewedPublicCreator.id });
+        ? await client.from('profile_follows').delete().eq('follower_id',userAtClick.id).eq('followed_id',creatorAtClick.id)
+        : await client.from('profile_follows').insert({ follower_id:userAtClick.id, followed_id:creatorAtClick.id });
       if (result.error) throw result.error;
+      if (currentUser?.id !== userAtClick.id || viewedPublicCreator?.id !== creatorAtClick.id) return;
       publicFollowButton.textContent = existing ? 'Follow creator' : 'Following';
       publicFollowButton.classList.toggle('primary', Boolean(existing));
-    } catch (error) { publicCommentStatus.textContent = error.message || 'Could not update follow status.'; }
-    finally { publicFollowButton.disabled = false; }
+    } catch (error) {
+      if (viewedPublicCreator?.id === creatorAtClick.id) publicCommentStatus.textContent = error.message || 'Could not update follow status.';
+    } finally { publicFollowButton.disabled = false; }
   });
 
   publicLikeButton.addEventListener('click', async () => {
     if (!currentUser) { openModal(); return; }
+    const workAtClick = viewedPublicWork;
+    const userAtClick = currentUser;
+    if (!workAtClick) return;
     publicLikeButton.disabled = true;
     try {
       const { data: existing, error: readError } = await client.from('work_likes').select('work_id')
-        .eq('work_id',viewedPublicWork.id).eq('user_id',currentUser.id).maybeSingle();
+        .eq('work_id',workAtClick.id).eq('user_id',userAtClick.id).maybeSingle();
       if (readError) throw readError;
+      if (viewedPublicWork?.id !== workAtClick.id || currentUser?.id !== userAtClick.id) return;
       const result = existing
-        ? await client.from('work_likes').delete().eq('work_id',viewedPublicWork.id).eq('user_id',currentUser.id)
-        : await client.from('work_likes').insert({ work_id:viewedPublicWork.id, user_id:currentUser.id });
+        ? await client.from('work_likes').delete().eq('work_id',workAtClick.id).eq('user_id',userAtClick.id)
+        : await client.from('work_likes').insert({ work_id:workAtClick.id, user_id:userAtClick.id });
       if (result.error) throw result.error;
-      await refreshPublicArtworkActions();
-    } catch (error) { publicCommentStatus.textContent = error.message || 'Could not update like.'; }
-    finally { publicLikeButton.disabled = false; }
+      if (viewedPublicWork?.id === workAtClick.id && currentUser?.id === userAtClick.id) await refreshPublicArtworkActions();
+    } catch (error) {
+      if (viewedPublicWork?.id === workAtClick.id) publicCommentStatus.textContent = error.message || 'Could not update like.';
+    } finally { publicLikeButton.disabled = false; }
   });
   publicSaveButton.addEventListener('click', openSavePublishedDialog);
   document.getElementById('cancelSavePublished').addEventListener('click', () => { savePublishedModal.hidden = true; });
@@ -907,9 +917,14 @@
           const userId = currentUser?.id;
           if (!userId) { openModal(); return; }
           remove.disabled = true;
-          const { error } = await client.from('work_comments').delete().eq('id',comment.id).eq('user_id',userId);
-          if (error) { publicCommentStatus.textContent = error.message || 'Could not delete comment.'; remove.disabled = false; }
-          else if (viewedPublicWork?.id === workId) await loadPublicComments();
+          try {
+            const { error } = await client.from('work_comments').delete().eq('id',comment.id).eq('user_id',userId);
+            if (error) throw error;
+            if (viewedPublicWork?.id === workId) await loadPublicComments();
+          } catch (error) {
+            if (viewedPublicWork?.id === workId) publicCommentStatus.textContent = error.message || 'Could not delete comment.';
+            remove.disabled = false;
+          }
         });
         item.appendChild(remove);
       }
@@ -1056,6 +1071,7 @@
     if (!client || exploreLoading) return;
     if (reset) {
       exploreOffset = 0;
+      exploreRows.forEach(row => { if (row.previewUrl) URL.revokeObjectURL(row.previewUrl); });
       exploreRows = [];
       exploreHasMore = true;
       exploreGrid.replaceChildren();
@@ -1159,6 +1175,7 @@
 
   async function renderProfileWorks(rows, isCurrent = () => true) {
     if (!isCurrent()) return;
+    profileWorkGrid.querySelectorAll('img[src^="blob:"]').forEach(image => URL.revokeObjectURL(image.src));
     profileWorkGrid.replaceChildren();
     // A profile query should return unique work IDs; keep the UI resilient if
     // a repeated request or unexpected response contains the same work twice.
