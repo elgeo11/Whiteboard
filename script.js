@@ -54,6 +54,7 @@
   let shapeBase = null;
   let activeStroke = null;
   let documentElements = [];
+  let publicDocumentData = null;
   let selectedElementId = null;
   let selectionDrag = null;
   let history = [];
@@ -437,6 +438,12 @@
     configureContext();
     paintBackground();
 
+    if (publicDocumentData) {
+      // Public artwork remains document-backed: redraw vector elements after every resize.
+      renderDocument(publicDocumentData);
+      return;
+    }
+
     if (oldImage) {
       const image = new Image();
       image.onload = () => {
@@ -816,7 +823,7 @@
     showToast('PNG exported to your computer');
   }
 
-  function showPage(page) {
+  function showPage(page, options = {}) {
     const isCanvas = page === 'canvas';
     const isLibrary = page === 'library';
     const isExplore = page === 'explore';
@@ -833,8 +840,11 @@
     document.getElementById('libraryTab').setAttribute('aria-selected', String(isLibrary));
     document.getElementById('exploreTab').setAttribute('aria-selected', String(isExplore));
     if (isCanvas) {
-      requestAnimationFrame(() => resizeCanvas(true));
-    } else if (isLibrary) {
+      if (options.resize !== false) requestAnimationFrame(() => resizeCanvas(true));
+    } else {
+      publicDocumentData = null;
+    }
+    if (isLibrary) {
       renderLibrary();
     } else if (isExplore) {
       window.dispatchEvent(new CustomEvent('simplewhiteboard:explore-request'));
@@ -1600,6 +1610,9 @@
     getDocument() {
       return createWhiteboardDocument(canvas.width, canvas.height);
     },
+    clearPublicWork() {
+      publicDocumentData = null;
+    },
     getPreviewDataUrl() {
       return canvas.toDataURL('image/png');
     },
@@ -1662,6 +1675,7 @@
       return { projectId, fileId, projectName: uniqueName, folderName: folder.name };
     },
     async showPublicWork(documentData, title, author) {
+      publicDocumentData = documentData;
       document.body.classList.add('public-view');
       document.getElementById('drawingToolbar').hidden = true;
       document.getElementById('editorActions').hidden = true;
@@ -1670,7 +1684,7 @@
       document.getElementById('publicWorkBar').hidden = false;
       document.getElementById('publicWorkTitle').textContent = title || 'Untitled work';
       document.getElementById('publicWorkAuthor').textContent = author ? 'by @' + author : 'Public work';
-      showPage('canvas');
+      showPage('canvas', { resize: false });
       document.getElementById('drawingToolbar').hidden = true;
       document.getElementById('editorActions').hidden = true;
       document.getElementById('canvasTab').hidden = true;
