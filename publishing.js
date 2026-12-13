@@ -261,6 +261,7 @@
   const copyPublishedLink = document.getElementById('copyPublishedLink');
   const copyPublicLink = document.getElementById('copyPublicLink');
   let managedWork = null;
+  let publishingInProgress = false;
   let latestPublicUrl = '';
   let viewedPublicWork = null;
   let viewedPublicDocument = null;
@@ -427,6 +428,7 @@
 
   async function publishCurrentWork(event) {
     event.preventDefault();
+    if (publishingInProgress) return;
     if (!client || !currentUser) {
       publishMessage('Sign in before publishing your work.', 'error');
       return;
@@ -448,6 +450,7 @@
       return;
     }
 
+    publishingInProgress = true;
     confirmPublish.disabled = true;
     unpublishButton.disabled = true;
     confirmPublish.textContent = managedWork?.status === 'published' ? 'Publishing update…' : 'Publishing…';
@@ -564,6 +567,7 @@
       }
       publishMessage(error.message || 'Could not publish this work.', 'error');
     } finally {
+      publishingInProgress = false;
       confirmPublish.disabled = false;
       unpublishButton.disabled = false;
       if (managedWork?.status === 'published') confirmPublish.textContent = 'Republish changes';
@@ -625,6 +629,9 @@
     viewedPublicCreator = null;
     publicWorkDetails.hidden = true;
     publicWorkDetails.setAttribute('aria-busy', 'true');
+    document.getElementById('publicWorkTitle').textContent = 'Loading public work…';
+    document.getElementById('publicWorkAuthor').textContent = '';
+    document.getElementById('copyPublicLink').textContent = 'Share';
     document.getElementById('copyPublicLink').hidden = false;
     publicCommentList.replaceChildren();
     publicCommentStatus.textContent = '';
@@ -636,6 +643,8 @@
     document.getElementById('publicWorkBar').hidden = false;
     document.getElementById('publicWorkTitle').textContent = 'Loading public work…';
     document.getElementById('publicWorkAuthor').textContent = '';
+    document.getElementById('copyPublicLink').textContent = 'Share';
+    document.getElementById('publicBackToExplore').disabled = false;
     try {
       if (!client) throw new Error('Public work services are temporarily unavailable.');
       const work = await resolvePublicWork(requestedId);
