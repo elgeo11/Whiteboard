@@ -1143,6 +1143,7 @@
   const profileEditFeedback = document.getElementById('profileEditFeedback');
   let viewedProfile = null;
   let profileLoadingUsername = null;
+  let profileLoadSequence = 0;
   let profileReloadRequested = false;
 
 
@@ -1231,6 +1232,9 @@
       return;
     }
     profileLoadingUsername = profileKey;
+    const profileRequestSequence = ++profileLoadSequence;
+    const isCurrentProfileRequest = () => profileRequestSequence === profileLoadSequence &&
+      new URL(window.location.href).searchParams.get('profile')?.toLowerCase() === profileKey;
     publicWorkDetails.hidden = true;
     document.body.classList.add('public-profile');
     document.getElementById('editorView').hidden = true;
@@ -1252,6 +1256,7 @@
       const { data: profile, error: profileError } = await client.from('profiles')
         .select('id, username, display_name, bio, avatar_path')
         .eq('username', username.toLowerCase()).maybeSingle();
+      if (!isCurrentProfileRequest()) return;
       if (profileError) throw profileError;
       if (!profile) throw new Error('This creator profile could not be found.');
       viewedProfile = profile;
@@ -1272,11 +1277,18 @@
         .eq('owner_id', profile.id).eq('status', 'published')
         .not('published_version_id', 'is', null)
         .order('published_at', { ascending: false });
+      if (!isCurrentProfileRequest()) return;
       if (worksError) throw worksError;
       const publishedWorks = works || [];
-      const { data: stats, error: statsError } = await client.rpc('get_profile_stats', { target_profile_id: profile.id });
-      if (statsError) throw statsError;
-      const totals = stats?.[0] || {};
+      let totals = { posts_count: publishedWorks.length, following_count: 0, followers_count: 0, likes_count: 0, saves_count: 0 };
+      try {
+        const { data: stats, error: statsError } = await client.rpc('get_profile_stats', { target_profile_id: profile.id });
+        if (statsError) throw statsError;
+        totals = { ...totals, ...(stats?.[0] || {}) };
+      } catch (statsError) {
+        console.warn('[SimpleWhiteboard] Profile statistics are temporarily unavailable:', statsError);
+      }
+      if (!isCurrentProfileRequest()) return;
       profilePostsStat.textContent = totals.posts_count ?? publishedWorks.length;
       profileFollowingStat.textContent = totals.following_count ?? 0;
       profileFollowersStat.textContent = totals.followers_count ?? 0;
@@ -1287,6 +1299,7 @@
         let { data: existingFollow } = currentUser
           ? await client.from('profile_follows').select('followed_id').eq('follower_id', currentUser.id).eq('followed_id', profile.id).maybeSingle()
           : { data: null };
+        if (!isCurrentProfileRequest()) return;
         let isFollowing = Boolean(existingFollow);
         followProfileButton.textContent = isFollowing ? 'Following' : 'Follow';
         followProfileButton.classList.toggle('primary', !isFollowing);
@@ -1325,7 +1338,9 @@
         }
         return row;
       }));
+      if (!isCurrentProfileRequest()) return;
       await renderProfileWorks(cards);
+      if (!isCurrentProfileRequest()) return;
       profileStatus.textContent = cards.length ? '' : 'This creator has not published any work yet.';
       profileStatus.hidden = Boolean(cards.length);
       document.getElementById('profileBack').onclick = () => {
@@ -1337,6 +1352,7 @@
         document.getElementById('exploreTab').click();
       };
     } catch (error) {
+      if (!isCurrentProfileRequest()) return;
       profileDisplayName.textContent = 'Creator not found';
       profileUsername.textContent = '';
       profileBio.textContent = '';
@@ -1344,7 +1360,7 @@
       profileStatus.hidden = false;
       profileStatus.textContent = error.message || 'Could not load this creator profile.';
     } finally {
-      if (profileLoadingUsername === profileKey) {
+      if (profileLoadingUsername === profileKey && profileRequestSequence === profileLoadSequence) {
         profileLoadingUsername = null;
         if (profileReloadRequested) {
           profileReloadRequested = false;
