@@ -70,4 +70,21 @@ create policy "Users remove their saves"
 on public.work_saves for delete to authenticated
 using (user_id = (select auth.uid()));
 
+create or replace function public.get_profile_stats(target_profile_id uuid)
+returns table(posts_count bigint, following_count bigint, followers_count bigint, likes_count bigint, saves_count bigint)
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select
+    (select count(*) from public.works w where w.owner_id = target_profile_id and w.status = 'published'),
+    (select count(*) from public.profile_follows f where f.follower_id = target_profile_id),
+    (select count(*) from public.profile_follows f where f.followed_id = target_profile_id),
+    (select count(*) from public.work_likes l join public.works w on w.id = l.work_id where w.owner_id = target_profile_id and w.status = 'published'),
+    (select count(*) from public.work_saves s join public.works w on w.id = s.work_id where w.owner_id = target_profile_id and w.status = 'published');
+$;
+revoke all on function public.get_profile_stats(uuid) from public;
+grant execute on function public.get_profile_stats(uuid) to anon, authenticated;
+
 commit;
