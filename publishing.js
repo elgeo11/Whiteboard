@@ -230,6 +230,7 @@
 
   signOutButton.addEventListener('click', async () => {
     if (!client) return;
+    if (!await (window.simpleWhiteboardConfirm?.({ title:'Sign out?', message:'Are you sure you want to sign out of your account?', confirmLabel:'Sign out', danger:false }) ?? Promise.resolve(window.confirm('Are you sure you want to sign out?')))) return;
     signOutButton.disabled = true;
     try {
       const { error } = await client.auth.signOut();
@@ -813,6 +814,13 @@
     publicSaveButton.textContent = ownSave.data ? 'Save another copy' : 'Save to Library';
   }
 
+  function restoreMainNavigation() {
+    document.body.classList.remove('public-view', 'public-profile');
+    ['canvasTab', 'libraryTab', 'exploreTab'].forEach(id => { document.getElementById(id).hidden = false; });
+    document.getElementById('drawingToolbar').hidden = false;
+    document.getElementById('editorActions').hidden = false;
+  }
+
   document.getElementById('publicBackToExplore').addEventListener('click', () => {
     const url = new URL(window.location.href);
     url.search = '';
@@ -822,7 +830,7 @@
     viewedPublicWork = null;
     viewedPublicDocument = null;
     viewedPublicCreator = null;
-    document.body.classList.remove('public-view');
+    restoreMainNavigation();
     window.simpleWhiteboardEditor?.clearPublicWork();
     document.getElementById('publicWorkBar').hidden = true;
     publicWorkDetails.hidden = true;
@@ -916,6 +924,7 @@
         remove.addEventListener('click', async () => {
           const userId = currentUser?.id;
           if (!userId) { openModal(); return; }
+          if (!await (window.simpleWhiteboardConfirm?.({ title:'Delete comment?', message:'Are you sure you want to delete this comment? This cannot be undone.', confirmLabel:'Delete' }) ?? Promise.resolve(window.confirm('Delete this comment?')))) return;
           remove.disabled = true;
           try {
             const { error } = await client.from('work_comments').delete().eq('id',comment.id).eq('user_id',userId);
@@ -1414,7 +1423,7 @@
     if (profile) loadPublicProfile(profile);
     else if (url.searchParams.get('work')) loadPublicWork();
     else {
-      document.body.classList.remove('public-profile', 'public-view');
+      restoreMainNavigation();
       window.simpleWhiteboardEditor?.clearPublicWork();
       publicWorkDetails.hidden = true;
       document.getElementById('exploreTab').click();
@@ -1424,6 +1433,7 @@
 
   profileSignOutButton.addEventListener('click', async () => {
     if (!currentUser || !viewedProfile || viewedProfile.id !== currentUser.id) return;
+    if (!await (window.simpleWhiteboardConfirm?.({ title:'Sign out?', message:'Are you sure you want to sign out of your account?', confirmLabel:'Sign out', danger:false }) ?? Promise.resolve(window.confirm('Are you sure you want to sign out?')))) return;
     profileSignOutButton.disabled = true;
     profileSignOutButton.textContent = 'Signing out…';
     try {
@@ -1434,7 +1444,7 @@
       url.search = '';
       url.hash = '';
       history.pushState(null, '', url);
-      document.body.classList.remove('public-profile', 'public-view');
+      restoreMainNavigation();
       publicWorkDetails.hidden = true;
       document.title = 'SimpleWhiteboard';
       document.getElementById('exploreTab').click();
