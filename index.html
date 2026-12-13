@@ -45,40 +45,81 @@
       <section class="home-hero">
         <div class="home-copy">
           <p class="home-eyebrow">SimpleWhiteboard</p>
-          <h1>Your ideas,<br>on a <em>board.</em></h1>
-          <p class="home-intro">Sketch, write things down and work through ideas on a clean, simple board.</p>
+          <h1>Get it out<br>of your <span>head.</span></h1>
+          <p class="home-intro">Map out a project, explain an idea or plan your next lesson. Draw, add notes and move things around without slowing down.</p>
           <div class="home-actions">
-            <button class="home-primary" id="homeStartDrawing" type="button">Open the canvas <span aria-hidden="true">↗</span></button>
-            <button class="home-secondary" id="homeExploreWork" type="button">See what others are making</button>
+            <button class="home-primary" id="homeStartDrawing" type="button">Open canvas <span aria-hidden="true">→</span></button>
+            <button class="home-secondary" id="homeExploreWork" type="button">Explore public boards</button>
           </div>
-          <p class="home-footnote">Open a board and get started.</p>
+          <p class="home-shortcuts">Pen <kbd>P</kbd> <span>·</span> Note <kbd>N</kbd> <span>·</span> Eraser <kbd>E</kbd></p>
         </div>
-        <div class="home-art" aria-label="A hand-drawn example of notes and ideas on a whiteboard" role="img">
-          <div class="home-art-top"><span>NEW BOARD</span><span>YOUR BOARD</span></div>
-          <svg class="home-sketch" viewBox="0 0 620 430" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <path d="M66 70 C140 52 207 57 273 68" fill="none" stroke="#d7d2c8" stroke-width="1.5"/>
-            <path d="M92 106 L250 106 M92 126 L215 126" fill="none" stroke="#c7c1b6" stroke-width="1.2"/>
-            <rect x="348" y="52" width="190" height="118" rx="2" fill="#f3eee3" stroke="#d8d0c1" stroke-width="1.4" transform="rotate(3 443 111)"/>
-            <path d="M379 91 C404 74 424 110 447 92 S490 80 512 98" fill="none" stroke="#3d6eaa" stroke-width="3" stroke-linecap="round"/>
-            <path d="M380 119 L489 119 M380 133 L465 133" stroke="#b9b1a3" stroke-width="2" stroke-linecap="round"/>
-            <path d="M105 203 C155 179 211 183 256 205 M256 205 l-13 -2 m13 2 l-7 11" fill="none" stroke="#bd8c48" stroke-width="3" stroke-linecap="round"/>
-            <circle cx="151" cy="292" r="52" fill="none" stroke="#5b806e" stroke-width="2.5"/>
-            <path d="M151 240 L151 344 M99 292 L203 292" stroke="#5b806e" stroke-width="1.4" stroke-dasharray="4 7"/>
-            <rect x="278" y="231" width="226" height="133" rx="3" fill="#e9edf0" stroke="#c9d1d6" stroke-width="1.4" transform="rotate(-4 391 297)"/>
-            <path d="M311 270 L465 270 M311 291 L442 291 M311 312 L456 312" stroke="#9eabb3" stroke-width="2" stroke-linecap="round" transform="rotate(-4 391 297)"/>
-            <path d="M450 348 C477 375 513 377 543 356 M538 356 l-11 -1 m11 1 l-4 10" fill="none" stroke="#bd8c48" stroke-width="2.5" stroke-linecap="round"/>
-            <path d="M63 365 C105 350 144 357 179 371" fill="none" stroke="#c9c1b4" stroke-width="2" stroke-linecap="round"/>
-            <circle cx="548" cy="218" r="5" fill="#bd8c48"/><circle cx="68" cy="164" r="3" fill="#5b806e"/>
-          </svg>
-          <div class="home-art-caption"><span>A sketch on a blank board.</span><span></span></div>
+
+        <div class="home-product" aria-label="Example whiteboard showing a project planning flowchart, notes and drawing toolbar">
+          <div class="home-product-bar">
+            <div class="home-product-brand"><span class="home-window-dot"></span><span class="home-window-dot"></span><span class="home-window-dot"></span><b>Project plan</b></div>
+            <span class="home-product-status">Saved locally</span>
+          </div>
+          <div class="home-workspace">
+            <aside class="home-toolrail" aria-label="Example whiteboard tools">
+              <div class="home-tool active"><span class="home-tool-icon">↗</span><small>Select</small><kbd>V</kbd></div>
+              <div class="home-tool"><span class="home-tool-icon">／</span><small>Pen</small><kbd>P</kbd></div>
+              <div class="home-tool"><span class="home-tool-icon">▱</span><small>Shape</small><kbd>S</kbd></div>
+              <div class="home-tool"><span class="home-tool-icon">T</span><small>Text</small><kbd>N</kbd></div>
+              <div class="home-tool"><span class="home-tool-icon">◩</span><small>Eraser</small><kbd>E</kbd></div>
+            </aside>
+            <div class="home-board">
+              <div class="home-board-heading">SPRING PROJECT <span>Planning board</span></div>
+              <svg class="home-connectors" viewBox="0 0 640 360" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M170 112 H226 V74 H276 M226 112 V188 H276 M408 74 H454 V126 H482 M408 188 H454 V126" fill="none" stroke="#647b6c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M268 68 l8 6 -8 6 M474 118 l8 8 -8 8" fill="none" stroke="#647b6c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <div class="home-node home-node-start"><b>Project idea</b><span>What are we making?</span></div>
+              <div class="home-node home-node-plan"><b>Plan the work</b><span>Tasks · People · Dates</span></div>
+              <div class="home-node home-node-build"><b>Build a first version</b><span>Keep it small and useful</span></div>
+              <div class="home-sticky home-sticky-yellow"><b>Remember</b><p>Ask for feedback early.</p></div>
+              <div class="home-sticky home-sticky-blue"><b>Next up</b><p>• Sketch the layout<br>• Share with the team</p></div>
+              <div class="home-board-note">rough ideas welcome</div>
+              <div class="home-live-cursor"><span></span><b>You</b></div>
+              <div class="home-board-zoom">− &nbsp; 100% &nbsp; +</div>
+            </div>
+          </div>
+          <div class="home-product-caption"><span>A project plan, made on the board.</span><span>Example workspace</span></div>
         </div>
       </section>
-      <section class="home-principles" aria-label="What you can do">
-        <div class="home-principle"><h2>Draw and write</h2><p>Sketch ideas, add notes and work things out as you go.</p></div>
-        <div class="home-principle"><h2>Save your boards</h2><p>Keep your work in folders so it is easy to find later.</p></div>
-        <div class="home-principle"><h2>Share your work</h2><p>Publish a board or have a look at what other people have made.</p></div>
+
+      <section class="home-workflows" aria-label="Ways to use SimpleWhiteboard">
+        <article class="home-workflow home-workflow-main">
+          <div class="home-workflow-copy">
+            <span class="home-workflow-label">IN THE CANVAS</span>
+            <h2>Put the pieces together.</h2>
+            <p>Use freehand drawing, shapes, text and sticky notes to make sense of a problem. Move things around until the plan feels right.</p>
+            <div class="home-workflow-keys"><span><kbd>P</kbd> Pen</span><span><kbd>S</kbd> Shapes</span><span><kbd>N</kbd> Text</span></div>
+          </div>
+          <div class="home-mini-board" aria-hidden="true">
+            <div class="home-mini-card mini-card-one">Ideas</div>
+            <div class="home-mini-line"></div>
+            <div class="home-mini-card mini-card-two">First draft</div>
+            <div class="home-mini-line mini-line-two"></div>
+            <div class="home-mini-card mini-card-three">Review</div>
+          </div>
+        </article>
+        <div class="home-workflow-side">
+          <article class="home-workflow home-workflow-save">
+            <span class="home-workflow-label">YOUR LIBRARY</span>
+            <h2>Pick up where you left off.</h2>
+            <p>Save boards in folders and keep projects together.</p>
+            <div class="home-folder-preview"><span>▰</span><b>Lesson plans</b><small>4 boards</small></div>
+            <div class="home-folder-preview"><span>▰</span><b>Ideas</b><small>2 boards</small></div>
+          </article>
+          <article class="home-workflow home-workflow-share">
+            <span class="home-workflow-label">EXPLORE</span>
+            <h2>Share a board when it is ready.</h2>
+            <p>Publish your work or browse boards shared by other people.</p>
+            <span class="home-share-link">Public boards <span>→</span></span>
+          </article>
+        </div>
       </section>
-      <footer class="home-footer"><span>SimpleWhiteboard</span><span>A simple online whiteboard.</span><button id="homeCreateAccount" type="button">Create an account</button></footer>
+      <footer class="home-footer"><span>SimpleWhiteboard</span><span>A whiteboard for ideas, plans and teaching.</span></footer>
     </main>
 
     <section class="toolbar" id="drawingToolbar" role="toolbar" aria-label="Drawing tools">
