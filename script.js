@@ -421,8 +421,29 @@
     setDirty(true);
   }
 
+  function scaleElements(elements, scaleX, scaleY) {
+    const scaleSize = (scaleX + scaleY) / 2;
+    return (elements || []).map(element => {
+      const scaled = JSON.parse(JSON.stringify(element));
+      if (scaled.type === 'stroke') {
+        scaled.points = scaled.points.map(point => ({ x: point.x * scaleX, y: point.y * scaleY }));
+        scaled.size *= scaleSize;
+      } else if (scaled.type === 'shape') {
+        scaled.from = { x: scaled.from.x * scaleX, y: scaled.from.y * scaleY };
+        scaled.to = { x: scaled.to.x * scaleX, y: scaled.to.y * scaleY };
+        scaled.size *= scaleSize;
+      } else if (scaled.type === 'text') {
+        scaled.x *= scaleX; scaled.y *= scaleY; scaled.fontSize *= scaleSize;
+      } else if (scaled.type === 'image' || scaled.type === 'fill') {
+        scaled.x *= scaleX; scaled.y *= scaleY;
+        scaled.width *= scaleX; scaled.height *= scaleY;
+      }
+      return scaled;
+    });
+  }
+
   function resizeCanvas(preserve = true) {
-    snapshotRenderId++;
+    const resizeRenderId = ++snapshotRenderId;
     const rect = frame.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
 
@@ -447,11 +468,14 @@
     if (oldImage) {
       const image = new Image();
       image.onload = () => {
+        if (resizeRenderId !== snapshotRenderId) return;
         ctx.drawImage(image, 0, 0, oldWidth, oldHeight, 0, 0, canvas.width, canvas.height);
         configureContext();
         if (oldWidth !== canvas.width || oldHeight !== canvas.height) {
-          documentElements = [rasterCheckpointElement(canvas.toDataURL('image/png'))];
-          if (historyIndex >= 0) history[historyIndex].elements = cloneDocumentElements();
+          const scaleX = canvas.width / oldWidth, scaleY = canvas.height / oldHeight;
+          documentElements = scaleElements(documentElements, scaleX, scaleY);
+          history = history.map(entry => ({ ...entry, elements: scaleElements(entry.elements || [], scaleX, scaleY) }));
+          drawSelectionOutline();
         }
       };
       image.src = oldImage;
@@ -627,6 +651,7 @@
   function startDrawing(event) {
     if (event.button !== undefined && event.button !== 0) return;
     event.preventDefault();
+    publicDocumentData = null;
     if (tool === 'select') {
       const point=getCanvasPoint(event), el=hitTestElement(point);
       selectedElementId=el?el.id:null;
@@ -768,6 +793,7 @@
   }
 
   function clearCanvas() {
+    publicDocumentData = null;
     snapshotRenderId++;
     paintBackground();
     documentElements = [];
@@ -776,6 +802,7 @@
   }
 
   function insertRelationSymbol() {
+    publicDocumentData = null;
     const symbol = '<=>';
     const scale = canvas.width / canvas.getBoundingClientRect().width;
     const fontSize = brushSize * 8 * scale;
@@ -794,6 +821,7 @@
     showToast('Inserted <=>');
   }
   function insertCanvasText(value) {
+    publicDocumentData = null;
     const scale = canvas.width / canvas.getBoundingClientRect().width;
     const fontSize = brushSize * 8 * scale;
     const point = lastCanvasPointer || { x: canvas.width / 2, y: canvas.height / 2 };
@@ -1167,8 +1195,12 @@
       const file = await getSavedFile(fileId);
       if (!file) throw new Error('This file no longer exists.');
       const normalized = window.SimpleWhiteboardDocument.normalize(file.document, file.dataUrl, canvas.width, canvas.height);
-      await renderDocument(normalized.document);
+      publicDocumentData = null;
+      showPage('canvas', { resize: false });
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      resizeCanvas(false);
       documentElements = cloneDocumentElements(normalized.document.elements);
+      await renderDocument(normalized.document);
       if (normalized.migrated) {
         file.document = normalized.document;
         file.documentFormatVersion = normalized.document.formatVersion;
@@ -1334,6 +1366,7 @@
 
   function newBoard() {
     if (dirty && !window.confirm('Discard unsaved changes and start a new board?')) return;
+    publicDocumentData = null;
     snapshotRenderId++;
     paintBackground();
     history = [];
