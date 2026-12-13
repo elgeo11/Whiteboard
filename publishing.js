@@ -981,8 +981,10 @@
     creatorSearchResults.hidden = !term;
     if (term.length < 2) return;
     try {
+      const safeTerm = term.replace(/[^a-zA-Z0-9 _-]/g, '').trim();
+      if (safeTerm.length < 2) return;
       const { data: matches, error } = await client.from('profiles')
-        .select('username, display_name').or('username.ilike.%' + term.replace(/[%_,]/g, '') + '%,display_name.ilike.%' + term.replace(/[%_,]/g, '') + '%')
+        .select('username, display_name').or('username.ilike.%' + safeTerm + '%,display_name.ilike.%' + safeTerm + '%')
         .limit(8);
       if (error) throw error;
       if (requestId !== creatorSearchRequest) return;
