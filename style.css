@@ -1033,3 +1033,9 @@ body.dark-mode .home-footer > span:first-child { color:#dbe4da; }
   .home-mini-board { width:100%; max-width:330px; margin:0; }
   .home-product-caption span:last-child { display:none; }
 }
+
+
+/* Bucket Fill shortcut badge */
+.bucket-tool-button { position:relative; }
+.bucket-tool-letter { display:grid; width:100%; height:100%; place-items:center; font-size:14px; font-weight:750; letter-spacing:-.7px; }
+.bucket-tool-button.active .bucket-tool-letter { color:var(--accent-ink, #fff); }

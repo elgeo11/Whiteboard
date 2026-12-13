@@ -51,7 +51,7 @@
             <button class="home-primary" id="homeStartDrawing" type="button">Open canvas <span aria-hidden="true">→</span></button>
             <button class="home-secondary" id="homeExploreWork" type="button">Explore public boards</button>
           </div>
-          <p class="home-shortcuts">Pen <kbd>P</kbd> <span>·</span> Note <kbd>N</kbd> <span>·</span> Eraser <kbd>E</kbd></p>
+          <p class="home-shortcuts">Pen <kbd>P</kbd> <span>·</span> Bucket fill <kbd>B</kbd> <span>·</span> Eraser <kbd>E</kbd></p>
         </div>
 
         <div class="home-product" aria-label="Example whiteboard showing a project planning flowchart, notes and drawing toolbar">
@@ -64,7 +64,7 @@
               <div class="home-tool active"><span class="home-tool-icon">↗</span><small>Select</small><kbd>V</kbd></div>
               <div class="home-tool"><span class="home-tool-icon">／</span><small>Pen</small><kbd>P</kbd></div>
               <div class="home-tool"><span class="home-tool-icon">▱</span><small>Shape</small><kbd>S</kbd></div>
-              <div class="home-tool"><span class="home-tool-icon">T</span><small>Text</small><kbd>N</kbd></div>
+              <div class="home-tool"><span class="home-tool-icon">B</span><small>Bucket</small><kbd>B</kbd></div>
               <div class="home-tool"><span class="home-tool-icon">◩</span><small>Eraser</small><kbd>E</kbd></div>
             </aside>
             <div class="home-board">
@@ -93,7 +93,7 @@
             <span class="home-workflow-label">IN THE CANVAS</span>
             <h2>Put the pieces together.</h2>
             <p>Use freehand drawing, shapes, text and sticky notes to make sense of a problem. Move things around until the plan feels right.</p>
-            <div class="home-workflow-keys"><span><kbd>P</kbd> Pen</span><span><kbd>S</kbd> Shapes</span><span><kbd>N</kbd> Text</span></div>
+            <div class="home-workflow-keys"><span><kbd>P</kbd> Pen</span><span><kbd>S</kbd> Shapes</span><span><kbd>B</kbd> Bucket fill</span></div>
           </div>
           <div class="home-mini-board" aria-hidden="true">
             <div class="home-mini-card mini-card-one">Ideas</div>
@@ -139,8 +139,8 @@
         <button class="tool-button number-tool-button" id="numberToolToggle" type="button" aria-label="Number input off" aria-pressed="false" title="Number input: press keys 1–9 to insert at the cursor">
           <span aria-hidden="true">123</span>
         </button>
-        <button class="tool-button bucket-tool-button" id="bucketTool" type="button" aria-label="Bucket fill" aria-pressed="false" title="Bucket fill">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 13 8-8 9 9-8 8H8l-5-5v-4Z"/><path d="m7 9 8 8M15 4l5 5M18 18h.01M21 21h.01"/></svg>
+        <button class="tool-button bucket-tool-button" id="bucketTool" type="button" aria-label="Bucket fill" aria-pressed="false" title="Bucket fill (B)">
+          <span class="bucket-tool-letter" aria-hidden="true">B</span>
         </button>
         <button class="tool-button abc-tool-button" id="letterToolToggle" type="button" aria-label="Letter input off" aria-pressed="false" title="Letter input: press A–Z to insert at the cursor">
           <span aria-hidden="true">ABC</span>

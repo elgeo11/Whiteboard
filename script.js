@@ -1794,6 +1794,7 @@
     }
 
     if (key === 'p' || code === 'KeyP') setTool('pen');
+    else if (key === 'b' || code === 'KeyB') setTool(tool === 'bucket' ? 'pen' : 'bucket');
     else if (key === 'e' || code === 'KeyE') setTool('eraser');
   }, true);
 
