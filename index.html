@@ -157,7 +157,10 @@
 
     <main class="workspace" id="editorView" aria-label="Drawing area">
       <section class="public-work-bar" id="publicWorkBar" hidden>
-        <div class="public-work-heading"><strong id="publicWorkTitle"></strong><a id="publicWorkAuthor" href="#" class="public-author-link"></a></div>
+        <div class="public-work-heading">
+          <button class="public-back-button" id="publicBackToExplore" type="button">← Explore</button>
+          <strong id="publicWorkTitle"></strong><a id="publicWorkAuthor" href="#" class="public-author-link"></a>
+        </div>
         <div class="public-work-actions">
           <button class="action-button" id="publicLikeButton" type="button">♡ Like</button>
           <button class="action-button" id="publicFollowButton" type="button">Follow creator</button>
@@ -267,6 +270,19 @@
       </div>
     </form>
   </div>
+  <div class="modal-backdrop" id="reportModal" hidden>
+    <form class="dialog report-dialog" id="reportForm">
+      <div class="publish-dialog-heading"><h2>Report artwork</h2><button class="dialog-close" id="closeReportModal" type="button" aria-label="Close">×</button></div>
+      <p class="account-intro">Tell us why this artwork should be reviewed.</p>
+      <label for="reportReason">Reason</label>
+      <select id="reportReason" required><option value="inappropriate">Inappropriate content</option><option value="copyright">Copyright concern</option><option value="spam">Spam</option><option value="harassment">Harassment</option><option value="other">Other</option></select>
+      <label for="reportDetails">Additional details (optional)</label>
+      <textarea id="reportDetails" maxlength="1000" rows="4" placeholder="Add context that may help us review this report"></textarea>
+      <p class="account-feedback" id="reportFeedback" role="status" aria-live="polite"></p>
+      <div class="dialog-actions"><button class="modal-button" id="cancelReport" type="button">Cancel</button><button class="modal-button primary" type="submit">Submit report</button></div>
+    </form>
+  </div>
+
   <div class="modal-backdrop" id="savePublishedModal" hidden>
     <form class="dialog" id="savePublishedForm">
       <h2>Save to your Library</h2>
