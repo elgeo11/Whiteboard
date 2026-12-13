@@ -636,6 +636,14 @@
       title.textContent = row.title || 'Untitled work';
       const creator = document.createElement('span');
       creator.textContent = row.username ? '@' + row.username : (row.display_name || 'Community creator');
+      if (row.username) {
+        const creatorLink = document.createElement('a');
+        creatorLink.className = 'explore-creator-link';
+        creatorLink.href = profileUrl(row.username);
+        creatorLink.textContent = '@' + row.username;
+        creatorLink.addEventListener('click', event => event.stopPropagation());
+        creator.replaceWith(creatorLink);
+      }
       const date = document.createElement('small');
       date.textContent = row.published_at ? 'Published ' + new Date(row.published_at).toLocaleDateString() : 'Public work';
       meta.append(title, creator, date);
@@ -709,6 +717,144 @@
   window.addEventListener('simplewhiteboard:explore-request', () => {
     if (!exploreRows.length) loadExplore(true);
   });
+
+
+  function profileUrl(username) {
+    const url = new URL(window.location.href);
+    url.search = '';
+    url.hash = '';
+    url.searchParams.set('profile', username);
+    return url.toString();
+  }
+
+  const profileView = document.getElementById('profileView');
+  const profileAvatar = document.getElementById('profileAvatar');
+  const profileDisplayName = document.getElementById('profileDisplayName');
+  const profileUsername = document.getElementById('profileUsername');
+  const profileBio = document.getElementById('profileBio');
+  const profileWorkCount = document.getElementById('profileWorkCount');
+  const profileStatus = document.getElementById('profileStatus');
+  const profileWorkGrid = document.getElementById('profileWorkGrid');
+
+  function renderProfileWorks(rows) {
+    profileWorkGrid.replaceChildren();
+    rows.forEach(row => {
+      const card = document.createElement('a');
+      card.className = 'explore-card';
+      card.href = publicUrl(row.public_id);
+      const preview = document.createElement('div');
+      preview.className = 'explore-preview';
+      if (row.previewUrl) {
+        const image = document.createElement('img');
+        image.src = row.previewUrl;
+        image.alt = '';
+        image.loading = 'lazy';
+        preview.appendChild(image);
+      } else {
+        const fallback = document.createElement('span');
+        fallback.textContent = 'Whiteboard';
+        preview.appendChild(fallback);
+      }
+      const meta = document.createElement('div');
+      meta.className = 'explore-card-meta';
+      const title = document.createElement('strong');
+      title.textContent = row.title || 'Untitled work';
+      const date = document.createElement('small');
+      date.textContent = row.published_at ? 'Published ' + new Date(row.published_at).toLocaleDateString() : 'Public work';
+      meta.append(title, date);
+      card.append(preview, meta);
+      profileWorkGrid.appendChild(card);
+    });
+  }
+
+  async function loadPublicProfile(username) {
+    document.body.classList.add('public-profile');
+    document.getElementById('editorView').hidden = true;
+    document.getElementById('drawingToolbar').hidden = true;
+    document.getElementById('editorActions').hidden = true;
+    document.getElementById('libraryView').hidden = true;
+    document.getElementById('exploreView').hidden = true;
+    document.getElementById('canvasTab').classList.remove('active');
+    document.getElementById('libraryTab').classList.remove('active');
+    document.getElementById('exploreTab').classList.remove('active');
+    document.getElementById('canvasTab').setAttribute('aria-selected', 'false');
+    document.getElementById('libraryTab').setAttribute('aria-selected', 'false');
+    document.getElementById('exploreTab').setAttribute('aria-selected', 'false');
+    profileView.hidden = false;
+    profileStatus.textContent = 'Loading creator profile…';
+    profileWorkGrid.replaceChildren();
+    try {
+      if (!client) throw new Error('Creator profiles are temporarily unavailable.');
+      const { data: profile, error: profileError } = await client.from('profiles')
+        .select('id, username, display_name, bio, avatar_path')
+        .eq('username', username.toLowerCase()).maybeSingle();
+      if (profileError) throw profileError;
+      if (!profile) throw new Error('This creator profile could not be found.');
+      const name = profile.display_name || profile.username;
+      profileDisplayName.textContent = name;
+      profileUsername.textContent = '@' + profile.username;
+      profileBio.textContent = profile.bio || '';
+      profileBio.hidden = !profile.bio;
+      profileAvatar.textContent = (name.trim()[0] || profile.username[0] || '?').toUpperCase();
+      document.title = '@' + profile.username + ' — SimpleWhiteboard';
+      const { data: works, error: worksError } = await client.from('works')
+        .select('id, title, public_id, published_version_id, published_at')
+        .eq('owner_id', profile.id).eq('status', 'published')
+        .not('published_version_id', 'is', null)
+        .order('published_at', { ascending: false });
+      if (worksError) throw worksError;
+      const publishedWorks = works || [];
+      profileWorkCount.textContent = publishedWorks.length + (publishedWorks.length === 1 ? ' work' : ' works');
+      const cards = await Promise.all(publishedWorks.map(async work => {
+        const row = { ...work, previewUrl: '' };
+        if (work.published_version_id) {
+          const { data: version } = await client.from('work_versions')
+            .select('preview_path').eq('id', work.published_version_id).maybeSingle();
+          if (version?.preview_path) {
+            const { data: preview } = await client.storage.from('work-previews').download(version.preview_path);
+            if (preview) row.previewUrl = URL.createObjectURL(preview);
+          }
+        }
+        return row;
+      }));
+      renderProfileWorks(cards);
+      profileStatus.textContent = cards.length ? '' : 'This creator has not published any work yet.';
+      profileStatus.hidden = Boolean(cards.length);
+      document.getElementById('profileBack').onclick = () => {
+        const url = new URL(window.location.href);
+        url.search = '';
+        url.hash = '';
+        history.pushState(null, '', url);
+        document.title = 'SimpleWhiteboard';
+        document.getElementById('exploreTab').click();
+      };
+    } catch (error) {
+      profileDisplayName.textContent = 'Creator not found';
+      profileUsername.textContent = '';
+      profileBio.textContent = '';
+      profileWorkCount.textContent = '';
+      profileStatus.hidden = false;
+      profileStatus.textContent = error.message || 'Could not load this creator profile.';
+    }
+  }
+
+  async function loadRequestedProfile() {
+    const username = new URL(window.location.href).searchParams.get('profile');
+    if (username) await loadPublicProfile(username);
+  }
+
+  window.addEventListener('popstate', () => {
+    const url = new URL(window.location.href);
+    const profile = url.searchParams.get('profile');
+    if (profile) loadPublicProfile(profile);
+    else if (url.searchParams.get('work')) loadPublicWork();
+    else {
+      document.body.classList.remove('public-profile', 'public-view');
+      document.getElementById('exploreTab').click();
+    }
+  });
+
+  loadRequestedProfile();
 
   if (!client) {
     button.disabled = true;
