@@ -701,3 +701,36 @@ body.public-view .workspace { flex:0 0 min(66vh,760px); min-height:300px; }
   .public-work-actions .action-button { flex:1 1 auto; }
   .public-comment-form { align-items:stretch; flex-direction:column; }
 }
+
+
+/* Refined public artwork viewing experience */
+body.public-view { overflow:hidden; }
+body.public-view .workspace { flex:0 0 min(68vh,820px); min-height:340px; padding:12px clamp(12px,3vw,34px); background:var(--workspace); }
+body.public-view .public-work-bar { max-width:1440px; width:100%; align-self:center; padding:12px 16px; border-radius:10px; box-shadow:0 3px 14px #0000000a; }
+body.public-view .public-work-heading { gap:5px; }
+.public-back-button { align-self:flex-start; padding:0; border:0; color:var(--muted); background:transparent; font:inherit; font-size:11px; cursor:pointer; }
+.public-back-button:hover { color:var(--accent); }
+.public-work-heading strong { font-size:15px; }
+.public-work-actions { justify-content:flex-end; }
+.public-work-actions .action-button { border-radius:7px; }
+body.public-view .canvas-frame { width:100%; max-width:1440px; align-self:center; border:1px solid var(--line); border-radius:10px; box-shadow:0 8px 30px #00000012; }
+body.public-view .public-work-details { padding-top:26px; }
+body.public-view .public-work-info, body.public-view .public-comments { max-width:1100px; }
+body.public-view .public-work-info h1 { font-size:24px; letter-spacing:-.45px; }
+body.public-view .public-comments h2 { font-size:17px; }
+body.public-view .public-comment { border-radius:9px; }
+.report-dialog textarea { width:100%; min-height:90px; padding:9px 10px; border:1px solid var(--line); border-radius:6px; color:var(--ink); background:var(--workspace); font:inherit; font-size:12px; resize:vertical; }
+.report-dialog select { width:100%; min-height:36px; padding:7px 9px; border:1px solid var(--line); border-radius:6px; color:var(--ink); background:var(--workspace); font:inherit; font-size:12px; }
+@media (max-width:760px) {
+  body.public-view { overflow:auto; }
+  body.public-view .workspace { flex-basis:68vh; min-height:320px; padding:8px; }
+  body.public-view .public-work-bar { align-items:flex-start; }
+  body.public-view .public-work-actions { justify-content:flex-start; }
+  body.public-view .public-work-details { overflow:visible; }
+}
+@media (max-width:560px) {
+  body.public-view .workspace { flex-basis:62vh; min-height:280px; }
+  body.public-view .public-work-bar { padding:10px; }
+  body.public-view .public-work-actions .action-button { flex:1 1 calc(50% - 8px); }
+  body.public-view .public-work-info h1 { font-size:20px; }
+}
