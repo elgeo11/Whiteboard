@@ -825,6 +825,7 @@
     document.getElementById('editorActions').hidden = !isCanvas;
     document.getElementById('libraryView').hidden = !isLibrary;
     document.getElementById('exploreView').hidden = !isExplore;
+    document.getElementById('profileView').hidden = true;
     document.getElementById('canvasTab').classList.toggle('active', isCanvas);
     document.getElementById('libraryTab').classList.toggle('active', isLibrary);
     document.getElementById('exploreTab').classList.toggle('active', isExplore);
