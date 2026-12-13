@@ -825,6 +825,11 @@
         .eq('username', username.toLowerCase()).maybeSingle();
       if (profileError) throw profileError;
       if (!profile) throw new Error('This creator profile could not be found.');
+      viewedProfile = profile;
+      const isOwnProfile = Boolean(currentUser && currentUser.id === profile.id);
+      editProfileButton.hidden = !isOwnProfile;
+      followProfileButton.hidden = isOwnProfile || !currentUser;
+      profileEditForm.hidden = true;
       const name = profile.display_name || profile.username;
       profileDisplayName.textContent = name;
       profileUsername.textContent = '@' + profile.username;
@@ -839,7 +844,40 @@
         .order('published_at', { ascending: false });
       if (worksError) throw worksError;
       const publishedWorks = works || [];
-      profileWorkCount.textContent = publishedWorks.length + (publishedWorks.length === 1 ? ' work' : ' works');
+      const { data: stats, error: statsError } = await client.rpc('get_profile_stats', { target_profile_id: profile.id });
+      if (statsError) throw statsError;
+      const totals = stats?.[0] || {};
+      profilePostsStat.textContent = totals.posts_count ?? publishedWorks.length;
+      profileFollowingStat.textContent = totals.following_count ?? 0;
+      profileFollowersStat.textContent = totals.followers_count ?? 0;
+      profileLikesStat.textContent = totals.likes_count ?? 0;
+      profileSavesStat.textContent = totals.saves_count ?? 0;
+      profileWorkCount.textContent = publishedWorks.length + (publishedWorks.length === 1 ? ' posts' : ' posts');
+      if (currentUser && !isOwnProfile) {
+        const { data: existingFollow } = await client.from('profile_follows').select('followed_id')
+          .eq('follower_id', currentUser.id).eq('followed_id', profile.id).maybeSingle();
+        followProfileButton.textContent = existingFollow ? 'Following' : 'Follow';
+        followProfileButton.classList.toggle('primary', !existingFollow);
+        followProfileButton.onclick = async () => {
+          followProfileButton.disabled = true;
+          try {
+            if (existingFollow) {
+              const { error } = await client.from('profile_follows').delete().eq('follower_id', currentUser.id).eq('followed_id', profile.id);
+              if (error) throw error;
+              followProfileButton.textContent = 'Follow';
+              followProfileButton.classList.add('primary');
+              profileFollowersStat.textContent = Math.max(0, Number(profileFollowersStat.textContent) - 1);
+            } else {
+              const { error } = await client.from('profile_follows').insert({ follower_id: currentUser.id, followed_id: profile.id });
+              if (error) throw error;
+              followProfileButton.textContent = 'Following';
+              followProfileButton.classList.remove('primary');
+              profileFollowersStat.textContent = Number(profileFollowersStat.textContent) + 1;
+            }
+          } catch (error) { profileStatus.textContent = error.message || 'Could not update follow status.'; }
+          finally { followProfileButton.disabled = false; }
+        };
+      }
       const cards = await Promise.all(publishedWorks.map(async work => {
         const row = { ...work, previewUrl: '' };
         if (work.published_version_id) {
@@ -852,7 +890,7 @@
         }
         return row;
       }));
-      renderProfileWorks(cards);
+      await renderProfileWorks(cards);
       profileStatus.textContent = cards.length ? '' : 'This creator has not published any work yet.';
       profileStatus.hidden = Boolean(cards.length);
       document.getElementById('profileBack').onclick = () => {
