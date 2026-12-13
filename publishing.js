@@ -770,23 +770,29 @@
     const workId = viewedPublicWork.id;
     const userId = currentUser?.id || null;
     const requestSequence = ++publicActionsLoadSequence;
-    const [{ count: likeCount }, ownLike, ownSave, saveCountResult] = await Promise.all([
-      client.from('work_likes').select('*', { count:'exact', head:true }).eq('work_id', viewedPublicWork.id),
-      currentUser ? client.from('work_likes').select('work_id').eq('work_id',viewedPublicWork.id).eq('user_id',currentUser.id).maybeSingle() : Promise.resolve({data:null}),
-      currentUser ? client.from('work_saves').select('work_id').eq('work_id',viewedPublicWork.id).eq('user_id',currentUser.id).maybeSingle() : Promise.resolve({data:null}),
+    const results = await Promise.allSettled([
+      client.from('work_likes').select('*', { count:'exact', head:true }).eq('work_id', workId),
+      userId ? client.from('work_likes').select('work_id').eq('work_id',workId).eq('user_id',userId).maybeSingle() : Promise.resolve({data:null}),
+      userId ? client.from('work_saves').select('work_id').eq('work_id',workId).eq('user_id',userId).maybeSingle() : Promise.resolve({data:null}),
       client.rpc('get_work_save_count', { target_work_id: workId })
     ]);
     if (requestSequence !== publicActionsLoadSequence || viewedPublicWork?.id !== workId || (currentUser?.id || null) !== userId) return;
-    if (saveCountResult.error) console.warn('[SimpleWhiteboard] Could not load save count:', saveCountResult.error);
-    const saves = saveCountResult.data;
+    results.forEach((result, index) => { if (result.status === 'rejected' || result.value?.error) console.warn('[SimpleWhiteboard] Public engagement data unavailable:', index, result.status === 'rejected' ? result.reason : result.value.error); });
+    const likeCount = results[0].status === 'fulfilled' ? results[0].value.count : 0;
+    const ownLike = results[1].status === 'fulfilled' ? results[1].value : {data:null};
+    const ownSave = results[2].status === 'fulfilled' ? results[2].value : {data:null};
+    const saves = results[3].status === 'fulfilled' && !results[3].value.error ? results[3].value.data : 0;
     const liked = Boolean(ownLike.data);
     const isOwnWork = Boolean(currentUser && viewedPublicCreator?.id === currentUser.id);
     publicFollowButton.hidden = isOwnWork;
     let following = false;
     if (currentUser && viewedPublicCreator?.id && !isOwnWork) {
-      const { data: followRow } = await client.from('profile_follows').select('followed_id')
-        .eq('follower_id',currentUser.id).eq('followed_id',viewedPublicCreator.id).maybeSingle();
-      following = Boolean(followRow);
+      try {
+        const { data: followRow, error } = await client.from('profile_follows').select('followed_id')
+          .eq('follower_id',userId).eq('followed_id',viewedPublicCreator.id).maybeSingle();
+        if (error) throw error;
+        following = Boolean(followRow);
+      } catch (error) { console.warn('[SimpleWhiteboard] Could not load creator follow state:', error); }
     }
     publicFollowButton.textContent = following ? 'Following' : 'Follow creator';
     publicFollowButton.classList.toggle('primary', !following);
@@ -796,6 +802,22 @@
     document.getElementById('publicWorkSaves').textContent = saves ?? 0;
     publicSaveButton.textContent = ownSave.data ? 'Save another copy' : 'Save to Library';
   }
+
+  document.getElementById('publicBackToExplore').addEventListener('click', () => {
+    const url = new URL(window.location.href);
+    url.search = '';
+    url.hash = '';
+    history.pushState(null, '', url);
+    publicWorkLoadSequence++;
+    viewedPublicWork = null;
+    viewedPublicDocument = null;
+    viewedPublicCreator = null;
+    document.body.classList.remove('public-view');
+    document.getElementById('publicWorkBar').hidden = true;
+    publicWorkDetails.hidden = true;
+    document.title = 'SimpleWhiteboard';
+    document.getElementById('exploreTab').click();
+  });
 
   publicFollowButton.addEventListener('click', async () => {
     if (!currentUser) { openModal(); return; }
@@ -871,9 +893,12 @@
         const remove = document.createElement('button');
         remove.type = 'button'; remove.className = 'text-button'; remove.textContent = 'Delete';
         remove.addEventListener('click', async () => {
-          const { error } = await client.from('work_comments').delete().eq('id',comment.id).eq('user_id',currentUser.id);
-          if (error) publicCommentStatus.textContent = error.message || 'Could not delete comment.';
-          else await loadPublicComments();
+          const userId = currentUser?.id;
+          if (!userId) { openModal(); return; }
+          remove.disabled = true;
+          const { error } = await client.from('work_comments').delete().eq('id',comment.id).eq('user_id',userId);
+          if (error) { publicCommentStatus.textContent = error.message || 'Could not delete comment.'; remove.disabled = false; }
+          else if (viewedPublicWork?.id === workId) await loadPublicComments();
         });
         item.appendChild(remove);
       }
@@ -1452,6 +1477,10 @@
     }
   });
   window.addEventListener('simplewhiteboard:auth-changed', event => {
+    if (viewedPublicWork) {
+      refreshPublicArtworkActions();
+      loadPublicComments();
+    }
     const user = event.detail?.user;
     const profile = event.detail?.profile;
     if (user && profile?.username) {
