@@ -30,12 +30,14 @@ alter table public.profile_follows enable row level security;
 alter table public.work_likes enable row level security;
 alter table public.work_saves enable row level security;
 
-grant select, insert, delete on public.profile_follows to authenticated;
-grant select, insert, delete on public.work_likes to authenticated;
+grant select on public.profile_follows to anon, authenticated;
+grant insert, delete on public.profile_follows to authenticated;
+grant select on public.work_likes to anon, authenticated;
+grant insert, delete on public.work_likes to authenticated;
 grant select, insert, delete on public.work_saves to authenticated;
 
-create policy "Follow counts are visible to signed-in users"
-on public.profile_follows for select to authenticated using (true);
+create policy "Follow counts are publicly visible"
+on public.profile_follows for select to anon, authenticated using (true);
 create policy "Users follow profiles"
 on public.profile_follows for insert to authenticated
 with check (follower_id = (select auth.uid()) and exists (
@@ -45,8 +47,8 @@ create policy "Users unfollow profiles"
 on public.profile_follows for delete to authenticated
 using (follower_id = (select auth.uid()));
 
-create policy "Like counts are visible to signed-in users"
-on public.work_likes for select to authenticated using (true);
+create policy "Like counts are publicly visible"
+on public.work_likes for select to anon, authenticated using (true);
 create policy "Users like published works"
 on public.work_likes for insert to authenticated
 with check (user_id = (select auth.uid()) and exists (
