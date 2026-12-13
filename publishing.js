@@ -1420,7 +1420,7 @@
   window.addEventListener('popstate', () => {
     const url = new URL(window.location.href);
     const profile = url.searchParams.get('profile');
-    if (profile) loadPublicProfile(profile);
+    if (profile) { restoreMainNavigation(); loadPublicProfile(profile); }
     else if (url.searchParams.get('work')) loadPublicWork();
     else {
       restoreMainNavigation();
