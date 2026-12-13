@@ -271,6 +271,7 @@
   const savedArtworkFolder = document.getElementById('savedArtworkFolder');
   const savePublishedFeedback = document.getElementById('savePublishedFeedback');
   const publicLikeButton = document.getElementById('publicLikeButton');
+  const publicFollowButton = document.getElementById('publicFollowButton');
   const publicSaveButton = document.getElementById('publicSaveButton');
   const publicWorkDetails = document.getElementById('publicWorkDetails');
   const publicCommentForm = document.getElementById('publicCommentForm');
@@ -629,7 +630,7 @@
       const rawDocument = JSON.parse(await file.text());
       const normalized = window.SimpleWhiteboardDocument.normalize(rawDocument, null, 1600, 900);
       const { data: profile } = await client.from('profiles')
-        .select('username, display_name').eq('id', work.owner_id).maybeSingle();
+        .select('id, username, display_name').eq('id', work.owner_id).maybeSingle();
       viewedPublicWork = work;
       viewedPublicDocument = normalized.document;
       viewedPublicCreator = profile || null;
@@ -729,12 +730,40 @@
       client.rpc('get_work_save_count', { target_work_id: viewedPublicWork.id })
     ]);
     const liked = Boolean(ownLike.data);
+    const isOwnWork = Boolean(currentUser && viewedPublicCreator?.id === currentUser.id);
+    publicFollowButton.hidden = isOwnWork;
+    let following = false;
+    if (currentUser && viewedPublicCreator?.id && !isOwnWork) {
+      const { data: followRow } = await client.from('profile_follows').select('followed_id')
+        .eq('follower_id',currentUser.id).eq('followed_id',viewedPublicCreator.id).maybeSingle();
+      following = Boolean(followRow);
+    }
+    publicFollowButton.textContent = following ? 'Following' : 'Follow creator';
+    publicFollowButton.classList.toggle('primary', !following);
     publicLikeButton.textContent = (liked ? '♥ Liked' : '♡ Like') + ' · ' + (likeCount || 0);
     publicLikeButton.classList.toggle('primary', liked);
     document.getElementById('publicWorkLikes').textContent = likeCount || 0;
     document.getElementById('publicWorkSaves').textContent = saves ?? 0;
     publicSaveButton.textContent = ownSave.data ? 'Save another copy' : 'Save to Library';
   }
+
+  publicFollowButton.addEventListener('click', async () => {
+    if (!currentUser) { openModal(); return; }
+    if (!viewedPublicCreator?.id || viewedPublicCreator.id === currentUser.id) return;
+    publicFollowButton.disabled = true;
+    try {
+      const { data: existing, error: readError } = await client.from('profile_follows').select('followed_id')
+        .eq('follower_id',currentUser.id).eq('followed_id',viewedPublicCreator.id).maybeSingle();
+      if (readError) throw readError;
+      const result = existing
+        ? await client.from('profile_follows').delete().eq('follower_id',currentUser.id).eq('followed_id',viewedPublicCreator.id)
+        : await client.from('profile_follows').insert({ follower_id:currentUser.id, followed_id:viewedPublicCreator.id });
+      if (result.error) throw result.error;
+      publicFollowButton.textContent = existing ? 'Follow creator' : 'Following';
+      publicFollowButton.classList.toggle('primary', Boolean(existing));
+    } catch (error) { publicCommentStatus.textContent = error.message || 'Could not update follow status.'; }
+    finally { publicFollowButton.disabled = false; }
+  });
 
   publicLikeButton.addEventListener('click', async () => {
     if (!currentUser) { openModal(); return; }
