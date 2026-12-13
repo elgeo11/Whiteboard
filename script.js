@@ -63,6 +63,7 @@
   let resizeTimer = null;
   let snapshotRenderId = 0;
   let dbPromise = null;
+  let libraryRenderSequence = 0;
   let currentProjectId = null;
   let currentFileId = null;
   let currentProjectName = '';
@@ -967,6 +968,8 @@
   }
 
   async function renderLibrary() {
+    const renderSequence = ++libraryRenderSequence;
+    const isCurrentRender = () => renderSequence === libraryRenderSequence && !document.getElementById('libraryView').hidden;
     projectList.replaceChildren();
     libraryEmpty.hidden = true;
     libraryBack.hidden = !selectedFolderId;
@@ -974,12 +977,14 @@
     viewControls.hidden = !selectedFolderId;
     try {
       const folders = await getAllFolders();
+      if (!isCurrentRender()) return;
       folders.sort((a,b) => a.name.localeCompare(b.name));
       if (!selectedFolderId) {
         libraryTitle.textContent = 'Folders';
         let total = 0;
         for (const folder of folders) {
           const projects = await getFolderProjects(folder.id);
+          if (!isCurrentRender()) return;
           total += projects.length;
           projectList.append(folderCard(folder, projects));
         }
@@ -996,6 +1001,7 @@
         return;
       }
       const projects = await getFolderProjects(folder.id);
+      if (!isCurrentRender()) return;
       libraryTitle.textContent = folder.name;
       libraryCount.textContent = projects.length + (projects.length === 1 ? ' project' : ' projects');
       const sortMode = projectSort.value;
@@ -1005,6 +1011,7 @@
       document.getElementById('listViewBtn').classList.toggle('active', projectView === 'list');
       for (const project of projects) {
         const files = await getProjectFiles(project.id);
+        if (!isCurrentRender()) return;
         files.sort((a,b) => b.updatedAt - a.updatedAt);
         const latest = files[0];
         const tile = document.createElement('article');
@@ -1037,6 +1044,7 @@
       }
       if (!projects.length) setLibraryEmpty('This folder is empty. Create a project to get started.');
     } catch (error) {
+      if (!isCurrentRender()) return;
       libraryCount.textContent = 'Storage unavailable';
       setLibraryEmpty(error.message || 'Could not load the Library.');
     }
