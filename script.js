@@ -1487,7 +1487,6 @@
   document.getElementById('brandHomeLink').addEventListener('click', event => { event.preventDefault(); showPage('home'); });
   document.getElementById('homeStartDrawing').addEventListener('click', () => showPage('canvas'));
   document.getElementById('homeExploreWork').addEventListener('click', () => showPage('explore'));
-  document.getElementById('homeCreateAccount').addEventListener('click', () => document.getElementById('accountButton').click());
   document.getElementById('canvasTab').addEventListener('click', () => showPage('canvas'));
   document.getElementById('libraryTab').addEventListener('click', () => showPage('library'));
   document.getElementById('exploreTab').addEventListener('click', () => showPage('explore'));
