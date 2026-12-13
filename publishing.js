@@ -205,6 +205,22 @@
   const copyPublicLink = document.getElementById('copyPublicLink');
   let managedWork = null;
   let latestPublicUrl = '';
+  let viewedPublicWork = null;
+  let viewedPublicDocument = null;
+  let viewedPublicCreator = null;
+  const savePublishedModal = document.getElementById('savePublishedModal');
+  const savePublishedForm = document.getElementById('savePublishedForm');
+  const savedArtworkName = document.getElementById('savedArtworkName');
+  const savedArtworkFolder = document.getElementById('savedArtworkFolder');
+  const savePublishedFeedback = document.getElementById('savePublishedFeedback');
+  const publicLikeButton = document.getElementById('publicLikeButton');
+  const publicSaveButton = document.getElementById('publicSaveButton');
+  const publicWorkDetails = document.getElementById('publicWorkDetails');
+  const publicCommentForm = document.getElementById('publicCommentForm');
+  const publicCommentInput = document.getElementById('publicCommentInput');
+  const publicCommentStatus = document.getElementById('publicCommentStatus');
+  const publicCommentList = document.getElementById('publicCommentList');
+
 
   function publishMessage(message, kind = '') {
     publishFeedback.textContent = message;
@@ -557,14 +573,25 @@
       const normalized = window.SimpleWhiteboardDocument.normalize(rawDocument, null, 1600, 900);
       const { data: profile } = await client.from('profiles')
         .select('username, display_name').eq('id', work.owner_id).maybeSingle();
+      viewedPublicWork = work;
+      viewedPublicDocument = normalized.document;
+      viewedPublicCreator = profile || null;
       await window.simpleWhiteboardEditor.showPublicWork(
         normalized.document, work.title, profile?.username || profile?.display_name || ''
       );
       latestPublicUrl = publicUrl(work.public_id);
-      copyPublicLink.addEventListener('click', async () => {
+      const authorLink = document.getElementById('publicWorkAuthor');
+      authorLink.textContent = profile?.username ? '@' + profile.username : (profile?.display_name || 'Creator');
+      authorLink.href = profile?.username ? profileUrl(profile.username) : '#';
+      document.getElementById('publicWorkDetailTitle').textContent = work.title || 'Untitled artwork';
+      document.getElementById('publicWorkPublishedDate').textContent = work.published_at ? 'Published ' + new Date(work.published_at).toLocaleDateString() : '';
+      publicWorkDetails.hidden = false;
+      await refreshPublicArtworkActions();
+      await loadPublicComments();
+      copyPublicLink.onclick = async () => {
         const copied = await copyText(latestPublicUrl);
-        copyPublicLink.textContent = copied ? 'Copied' : 'Copy failed';
-      }, { once: true });
+        copyPublicLink.textContent = copied ? 'Link copied' : 'Copy failed';
+      };
     } catch (error) {
       document.getElementById('publicWorkTitle').textContent = 'Unable to display this work';
       document.getElementById('publicWorkAuthor').textContent = error.message || 'Please check the link and try again.';
@@ -572,6 +599,156 @@
       console.error('[SimpleWhiteboard] Public work loading failed:', error);
     }
   }
+
+
+  function setSavePublishedFeedback(message, kind = '') {
+    savePublishedFeedback.textContent = message;
+    savePublishedFeedback.className = 'account-feedback' + (kind ? ' ' + kind : '');
+  }
+
+  async function openSavePublishedDialog() {
+    if (!currentUser) { openModal(); setFeedback('Sign in to save published artwork to your Library.'); return; }
+    if (!viewedPublicWork || !viewedPublicDocument) return;
+    savedArtworkName.value = viewedPublicWork.title || 'Saved artwork';
+    setSavePublishedFeedback('');
+    try {
+      const folders = await window.simpleWhiteboardEditor.getLibraryFolders();
+      const savedFolder = folders.find(folder => folder.name === 'Saved Published Artworks');
+      let targetFolder = savedFolder;
+      if (!targetFolder) {
+        targetFolder = await createSavedArtworkFolder();
+      }
+      savedArtworkFolder.replaceChildren();
+      folders.concat(targetFolder && !folders.some(f => f.id === targetFolder.id) ? [targetFolder] : [])
+        .sort((a,b) => a.name.localeCompare(b.name)).forEach(folder => {
+          const option = document.createElement('option');
+          option.value = folder.id;
+          option.textContent = folder.name;
+          savedArtworkFolder.appendChild(option);
+        });
+      if (targetFolder) savedArtworkFolder.value = targetFolder.id;
+      savePublishedModal.hidden = false;
+      savedArtworkName.focus();
+      savedArtworkName.select();
+    } catch (error) {
+      setSavePublishedFeedback(error.message || 'Could not load your Library folders.', 'error');
+      savePublishedModal.hidden = false;
+    }
+  }
+
+  async function createSavedArtworkFolder() {
+    const folders = await window.simpleWhiteboardEditor.getLibraryFolders();
+    const existing = folders.find(folder => folder.name === 'Saved Published Artworks');
+    if (existing) return existing;
+    // Create the dedicated folder through the editor's Library API.
+    return window.simpleWhiteboardEditor.createLibraryFolder('Saved Published Artworks');
+  }
+
+  async function savePublishedArtwork() {
+    if (!currentUser || !viewedPublicWork || !viewedPublicDocument) throw new Error('Sign in to save this artwork.');
+    const result = await window.simpleWhiteboardEditor.savePublishedCopy(
+      viewedPublicDocument, savedArtworkName.value, savedArtworkFolder.value,
+      { workId: viewedPublicWork.id, publicId: viewedPublicWork.public_id, username: viewedPublicCreator?.username, title: viewedPublicWork.title }
+    );
+    const { error } = await client.from('work_saves').upsert({ user_id: currentUser.id, work_id: viewedPublicWork.id }, { onConflict: 'user_id,work_id' });
+    if (error) throw error;
+    setSavePublishedFeedback('Saved to "' + result.folderName + '" as "' + result.projectName + '".', 'success');
+    publicSaveButton.textContent = 'Saved to Library';
+    publicSaveButton.classList.add('primary');
+    window.dispatchEvent(new CustomEvent('simplewhiteboard:library-updated'));
+  }
+
+  async function refreshPublicArtworkActions() {
+    if (!viewedPublicWork) return;
+    const [{ count: likeCount }, ownLike, ownSave, { data: saves }] = await Promise.all([
+      client.from('work_likes').select('*', { count:'exact', head:true }).eq('work_id', viewedPublicWork.id),
+      currentUser ? client.from('work_likes').select('work_id').eq('work_id',viewedPublicWork.id).eq('user_id',currentUser.id).maybeSingle() : Promise.resolve({data:null}),
+      currentUser ? client.from('work_saves').select('work_id').eq('work_id',viewedPublicWork.id).eq('user_id',currentUser.id).maybeSingle() : Promise.resolve({data:null}),
+      client.rpc('get_work_save_count', { target_work_id: viewedPublicWork.id })
+    ]);
+    const liked = Boolean(ownLike.data);
+    publicLikeButton.textContent = (liked ? '♥ Liked' : '♡ Like') + ' · ' + (likeCount || 0);
+    publicLikeButton.classList.toggle('primary', liked);
+    document.getElementById('publicWorkLikes').textContent = likeCount || 0;
+    document.getElementById('publicWorkSaves').textContent = saves ?? 0;
+    publicSaveButton.textContent = ownSave.data ? 'Save another copy' : 'Save to Library';
+  }
+
+  publicLikeButton.addEventListener('click', async () => {
+    if (!currentUser) { openModal(); return; }
+    publicLikeButton.disabled = true;
+    try {
+      const { data: existing, error: readError } = await client.from('work_likes').select('work_id')
+        .eq('work_id',viewedPublicWork.id).eq('user_id',currentUser.id).maybeSingle();
+      if (readError) throw readError;
+      const result = existing
+        ? await client.from('work_likes').delete().eq('work_id',viewedPublicWork.id).eq('user_id',currentUser.id)
+        : await client.from('work_likes').insert({ work_id:viewedPublicWork.id, user_id:currentUser.id });
+      if (result.error) throw result.error;
+      await refreshPublicArtworkActions();
+    } catch (error) { publicCommentStatus.textContent = error.message || 'Could not update like.'; }
+    finally { publicLikeButton.disabled = false; }
+  });
+  publicSaveButton.addEventListener('click', openSavePublishedDialog);
+  document.getElementById('cancelSavePublished').addEventListener('click', () => { savePublishedModal.hidden = true; });
+  savePublishedModal.addEventListener('click', event => { if (event.target === savePublishedModal) savePublishedModal.hidden = true; });
+  savePublishedForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const submit = savePublishedForm.querySelector('[type="submit"]');
+    submit.disabled = true;
+    try {
+      await savePublishedArtwork();
+      await refreshPublicArtworkActions();
+    } catch (error) { setSavePublishedFeedback(error.message || 'Could not save artwork.', 'error'); }
+    finally { submit.disabled = false; }
+  });
+
+  async function loadPublicComments() {
+    publicCommentList.replaceChildren();
+    publicCommentStatus.textContent = 'Loading comments…';
+    const { data, error } = await client.from('work_comments')
+      .select('id, user_id, body, created_at').eq('work_id', viewedPublicWork.id)
+      .order('created_at', { ascending:false }).limit(50);
+    if (error) { publicCommentStatus.textContent = error.message; return; }
+    const ids = [...new Set((data || []).map(comment => comment.user_id))];
+    const { data: profiles } = ids.length ? await client.from('profiles').select('id, username, display_name').in('id',ids) : {data:[]};
+    const byId = new Map((profiles || []).map(profile => [profile.id,profile]));
+    (data || []).forEach(comment => {
+      const profile = byId.get(comment.user_id);
+      const item = document.createElement('article'); item.className = 'public-comment';
+      const author = document.createElement('a'); author.textContent = profile?.username ? '@' + profile.username : (profile?.display_name || 'Creator');
+      if (profile?.username) author.href = profileUrl(profile.username);
+      const body = document.createElement('p'); body.textContent = comment.body;
+      const date = document.createElement('small'); date.textContent = new Date(comment.created_at).toLocaleString();
+      item.append(author,body,date); publicCommentList.appendChild(item);
+    });
+    publicCommentStatus.textContent = data?.length ? '' : 'No comments yet. Start the conversation.';
+  }
+
+  publicCommentForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!currentUser) { openModal(); return; }
+    const body = publicCommentInput.value.trim();
+    if (!body || body.length > 1000) return;
+    const submit = publicCommentForm.querySelector('button[type="submit"]');
+    submit.disabled = true;
+    try {
+      const { error } = await client.from('work_comments').insert({ work_id:viewedPublicWork.id, user_id:currentUser.id, body });
+      if (error) throw error;
+      publicCommentInput.value = '';
+      await loadPublicComments();
+    } catch (error) { publicCommentStatus.textContent = error.message || 'Could not post comment.'; }
+    finally { submit.disabled = false; }
+  });
+
+  document.getElementById('reportPublicWork').addEventListener('click', async () => {
+    if (!currentUser) { openModal(); return; }
+    const reason = window.prompt('Why are you reporting this artwork?');
+    if (!reason || !reason.trim()) return;
+    const { error } = await client.from('reports').insert({ reporter_id:currentUser.id, work_id:viewedPublicWork.id, reason:reason.trim().slice(0,80) });
+    if (error) window.alert(error.message || 'Could not submit report.');
+    else window.alert('Thank you. Your report has been submitted.');
+  });
 
   publishButton.addEventListener('click', openPublishDialog);
   publishForm.addEventListener('submit', publishCurrentWork);
