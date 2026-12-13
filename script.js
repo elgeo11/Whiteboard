@@ -1764,7 +1764,7 @@
   const requestedUrl = new URL(window.location.href);
   if (!requestedUrl.searchParams.has('work') && !requestedUrl.searchParams.has('profile')) {
     const savedPage = getSavedActivePage();
-    if (savedPage !== 'canvas') showPage(savedPage);
+    if (savedPage !== 'canvas') requestAnimationFrame(() => showPage(savedPage));
   }
   updateBrushPreview();
   resizeCanvas(false);
