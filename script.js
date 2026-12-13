@@ -818,18 +818,25 @@
 
   function showPage(page) {
     const isCanvas = page === 'canvas';
+    const isLibrary = page === 'library';
+    const isExplore = page === 'explore';
     document.getElementById('editorView').hidden = !isCanvas;
     document.getElementById('drawingToolbar').hidden = !isCanvas;
     document.getElementById('editorActions').hidden = !isCanvas;
-    document.getElementById('libraryView').hidden = isCanvas;
+    document.getElementById('libraryView').hidden = !isLibrary;
+    document.getElementById('exploreView').hidden = !isExplore;
     document.getElementById('canvasTab').classList.toggle('active', isCanvas);
-    document.getElementById('libraryTab').classList.toggle('active', !isCanvas);
+    document.getElementById('libraryTab').classList.toggle('active', isLibrary);
+    document.getElementById('exploreTab').classList.toggle('active', isExplore);
     document.getElementById('canvasTab').setAttribute('aria-selected', String(isCanvas));
-    document.getElementById('libraryTab').setAttribute('aria-selected', String(!isCanvas));
+    document.getElementById('libraryTab').setAttribute('aria-selected', String(isLibrary));
+    document.getElementById('exploreTab').setAttribute('aria-selected', String(isExplore));
     if (isCanvas) {
       requestAnimationFrame(() => resizeCanvas(true));
-    } else {
+    } else if (isLibrary) {
       renderLibrary();
+    } else if (isExplore) {
+      window.dispatchEvent(new CustomEvent('simplewhiteboard:explore-request'));
     }
   }
 
@@ -1332,6 +1339,7 @@
   selectTool.addEventListener('click', () => setTool('select'));
   document.getElementById('canvasTab').addEventListener('click', () => showPage('canvas'));
   document.getElementById('libraryTab').addEventListener('click', () => showPage('library'));
+  document.getElementById('exploreTab').addEventListener('click', () => showPage('explore'));
   async function saveCurrentProject() {
     if (!currentProjectId || !currentFileId) {
       openSaveDialog();
