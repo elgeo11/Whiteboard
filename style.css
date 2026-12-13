@@ -521,3 +521,60 @@ body.public-view #board { pointer-events:none; }
   .public-work-bar { align-items:flex-start; }
   .public-work-heading strong { max-width:58vw; }
 }
+
+/* Explore discovery */
+.explore-view { flex:1 1 auto; min-height:0; overflow-y:auto; padding:28px clamp(18px,5vw,64px); background:var(--workspace); }
+.explore-heading { display:flex; align-items:flex-end; justify-content:space-between; gap:18px; max-width:1100px; margin:0 auto 18px; }
+.explore-heading h1 { margin:0 0 5px; color:var(--ink); font-size:21px; font-weight:650; letter-spacing:-.4px; }
+.explore-heading p { margin:0; color:var(--muted); font-size:12px; }
+.explore-search-wrap { display:flex; align-items:center; gap:8px; }
+.explore-search-wrap input { width:min(280px,38vw); min-height:34px; padding:7px 10px; border:1px solid var(--line); border-radius:5px; color:var(--ink); background:var(--panel); font:inherit; font-size:12px; }
+.explore-status { max-width:1100px; min-height:18px; margin:0 auto 14px; color:var(--muted); font-size:11px; }
+.explore-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:16px; max-width:1100px; margin:0 auto; }
+.explore-card { overflow:hidden; min-width:0; border:1px solid var(--line); border-radius:7px; color:var(--ink); background:var(--card); text-decoration:none; transition:transform .15s ease,border-color .15s ease,box-shadow .15s ease; }
+.explore-card:hover { transform:translateY(-2px); border-color:var(--accent); box-shadow:0 5px 18px #00000012; }
+.explore-preview { display:grid; place-items:center; aspect-ratio:16/10; overflow:hidden; background:#fff; }
+.explore-preview img { display:block; width:100%; height:100%; object-fit:contain; }
+.explore-preview span { color:#7c8794; font-size:12px; }
+.explore-card-meta { display:flex; flex-direction:column; gap:5px; padding:11px 12px 12px; }
+.explore-card-meta strong { overflow:hidden; color:var(--ink); font-size:13px; font-weight:650; text-overflow:ellipsis; white-space:nowrap; }
+.explore-card-meta span,.explore-card-meta small { overflow:hidden; color:var(--muted); font-size:11px; text-overflow:ellipsis; white-space:nowrap; }
+.explore-more { display:flex; margin:22px auto 8px; }
+
+/* Better grouping and spacing in the top application bar */
+.appbar { gap:14px; }
+.appbar-tools { display:flex; flex:0 0 auto; align-items:center; gap:8px; margin-left:auto; padding-right:12px; border-right:1px solid var(--line); }
+.app-actions { flex:0 1 auto; gap:8px; margin-left:0; }
+.current-file { max-width:150px; margin-right:3px; padding:7px 9px; border:1px solid var(--line); border-radius:5px; background:var(--workspace); }
+.account-button { min-height:32px; }
+@media (max-width:760px) {
+  .appbar { gap:8px; padding:0 10px; }
+  .appbar-tools { gap:6px; padding-right:8px; }
+  .app-actions { gap:5px; }
+  .current-file { max-width:75px; margin-right:0; padding:6px; }
+  .action-button { padding:0 7px; }
+}
+@media (max-width:560px) {
+  .appbar { flex-wrap:wrap; height:auto; min-height:54px; padding:7px 10px; row-gap:6px; }
+  .appbar-tools { margin-left:auto; border-right:0; padding-right:0; }
+  .app-actions { flex:1 0 100%; justify-content:flex-end; margin-left:0; }
+  .current-file { margin-right:auto; }
+  .explore-heading { align-items:stretch; flex-direction:column; }
+  .explore-search-wrap input { flex:1; width:auto; }
+  .explore-grid { grid-template-columns:repeat(auto-fill,minmax(145px,1fr)); gap:10px; }
+}
+
+/* Dark-mode contrast for drawing toolbar controls */
+body.dark-mode .toolbar { border-color:var(--line); background:var(--panel); }
+body.dark-mode .tool-button { color:#c2cad5; }
+body.dark-mode .tool-button:hover:not(:disabled) { color:#f1f4f8; border-color:#4b5868; background:#303a48; }
+body.dark-mode .tool-button.active { color:#d5e2ff; border-color:#526b91; background:#2b3b54; }
+body.dark-mode .tool-button:disabled { color:#727d8b; opacity:.5; }
+body.dark-mode .number-tool-button.active { color:#c2e9ff; border-color:#426d86; background:#263d4b; }
+body.dark-mode .bucket-tool-button.active { color:#f2d89d; border-color:#806b3e; background:#463b27; }
+body.dark-mode .abc-tool-button.active { color:#d8c8ff; border-color:#66518f; background:#382e4c; }
+body.dark-mode .toolbar .tool-separator { background:var(--line); }
+body.dark-mode .brush-size-label { color:var(--muted); }
+body.dark-mode .brush-size-slider { accent-color:var(--accent); }
+body.dark-mode .colors-toggle, body.dark-mode .custom-color { color:#d7dee8; border-color:#4b5665; background:#28313d; }
+body.dark-mode .colors-toggle:hover, body.dark-mode .custom-color:hover { color:#fff; background:#354253; }
