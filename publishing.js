@@ -828,7 +828,7 @@
       viewedProfile = profile;
       const isOwnProfile = Boolean(currentUser && currentUser.id === profile.id);
       editProfileButton.hidden = !isOwnProfile;
-      followProfileButton.hidden = isOwnProfile || !currentUser;
+      followProfileButton.hidden = isOwnProfile;
       profileEditForm.hidden = true;
       const name = profile.display_name || profile.username;
       profileDisplayName.textContent = name;
@@ -854,23 +854,28 @@
       profileSavesStat.textContent = totals.saves_count ?? 0;
       profileWorkCount.textContent = publishedWorks.length + (publishedWorks.length === 1 ? ' posts' : ' posts');
       if (currentUser && !isOwnProfile) {
-        const { data: existingFollow } = await client.from('profile_follows').select('followed_id')
-          .eq('follower_id', currentUser.id).eq('followed_id', profile.id).maybeSingle();
-        followProfileButton.textContent = existingFollow ? 'Following' : 'Follow';
-        followProfileButton.classList.toggle('primary', !existingFollow);
+        let { data: existingFollow } = currentUser
+          ? await client.from('profile_follows').select('followed_id').eq('follower_id', currentUser.id).eq('followed_id', profile.id).maybeSingle()
+          : { data: null };
+        let isFollowing = Boolean(existingFollow);
+        followProfileButton.textContent = isFollowing ? 'Following' : 'Follow';
+        followProfileButton.classList.toggle('primary', !isFollowing);
         followProfileButton.onclick = async () => {
+          if (!currentUser) { openModal(); return; }
           followProfileButton.disabled = true;
           try {
-            if (existingFollow) {
+            if (isFollowing) {
               const { error } = await client.from('profile_follows').delete().eq('follower_id', currentUser.id).eq('followed_id', profile.id);
               if (error) throw error;
               followProfileButton.textContent = 'Follow';
+              isFollowing = false; existingFollow = null;
               followProfileButton.classList.add('primary');
               profileFollowersStat.textContent = Math.max(0, Number(profileFollowersStat.textContent) - 1);
             } else {
               const { error } = await client.from('profile_follows').insert({ follower_id: currentUser.id, followed_id: profile.id });
               if (error) throw error;
               followProfileButton.textContent = 'Following';
+              isFollowing = true; existingFollow = { followed_id: profile.id };
               followProfileButton.classList.remove('primary');
               profileFollowersStat.textContent = Number(profileFollowersStat.textContent) + 1;
             }
