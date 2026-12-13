@@ -1608,6 +1608,51 @@
     getProjectName() {
       return currentProjectName || currentFileName || 'Untitled';
     },
+    async getLibraryFolders() {
+      const folders = await getAllFolders();
+      return folders.sort((a, b) => a.name.localeCompare(b.name));
+    },
+    async savePublishedCopy(documentData, projectName, folderId, source = {}) {
+      const normalized = window.SimpleWhiteboardDocument.normalize(documentData, null, canvas.width, canvas.height);
+      const cleanName = String(projectName || 'Saved artwork').trim().slice(0, 60) || 'Saved artwork';
+      const folders = await getAllFolders();
+      let folder = folders.find(item => item.id === folderId);
+      if (!folder) throw new Error('Choose a valid Library folder.');
+      const projects = await getAllProjects();
+      let uniqueName = cleanName;
+      let suffix = 2;
+      while (projects.some(item => item.name.toLowerCase() === uniqueName.toLowerCase())) {
+        uniqueName = cleanName.slice(0, Math.max(1, 55 - String(suffix).length)) + ' (' + suffix++ + ')';
+      }
+      const now = Date.now();
+      const projectId = makeId();
+      const fileId = makeId();
+      const preview = canvas.toDataURL('image/png');
+      const project = {
+        id: projectId, name: uniqueName, folderId: folder.id,
+        createdAt: now, updatedAt: now,
+        sourceType: 'published-artwork',
+        sourceWorkId: source.workId || null,
+        sourcePublicId: source.publicId || null,
+        sourceUsername: source.username || null,
+        sourceTitle: source.title || cleanName
+      };
+      const file = {
+        id: fileId, projectId, name: uniqueName, createdAt: now, updatedAt: now,
+        dataUrl: preview, document: normalized.document,
+        documentFormatVersion: normalized.document.formatVersion,
+        source: { type: 'published-artwork', workId: source.workId || null, publicId: source.publicId || null, username: source.username || null, title: source.title || cleanName }
+      };
+      const db = await openDatabase();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(['projects', 'files'], 'readwrite');
+        tx.objectStore('projects').add(project);
+        tx.objectStore('files').add(file);
+        tx.oncomplete = resolve;
+        tx.onerror = tx.onabort = () => reject(tx.error || new Error('Could not save artwork to your Library.'));
+      });
+      return { projectId, fileId, projectName: uniqueName, folderName: folder.name };
+    },
     async showPublicWork(documentData, title, author) {
       document.body.classList.add('public-view');
       document.getElementById('drawingToolbar').hidden = true;
