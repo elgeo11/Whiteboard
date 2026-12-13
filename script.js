@@ -116,10 +116,10 @@
   function getSavedActivePage() {
     try {
       const page = sessionStorage.getItem(ACTIVE_PAGE_STORAGE_KEY);
-      return page === 'library' || page === 'explore' ? page : 'canvas';
+      return ['home', 'canvas', 'library', 'explore'].includes(page) ? page : 'home';
     } catch (error) {
       console.warn('[SimpleWhiteboard] Could not restore the active page:', error);
-      return 'canvas';
+      return 'home';
     }
   }
 
@@ -931,19 +931,23 @@
   }
 
   function showPage(page, options = {}) {
-    if (page === 'canvas' || page === 'library' || page === 'explore') saveActivePage(page);
+    if (['home', 'canvas', 'library', 'explore'].includes(page)) saveActivePage(page);
+    const isHome = page === 'home';
     const isCanvas = page === 'canvas';
     const isLibrary = page === 'library';
     const isExplore = page === 'explore';
+    document.getElementById('homeView').hidden = !isHome;
     document.getElementById('editorView').hidden = !isCanvas;
     document.getElementById('drawingToolbar').hidden = !isCanvas;
     document.getElementById('editorActions').hidden = !isCanvas;
     document.getElementById('libraryView').hidden = !isLibrary;
     document.getElementById('exploreView').hidden = !isExplore;
     document.getElementById('profileView').hidden = true;
+    document.getElementById('homeTab').classList.toggle('active', isHome);
     document.getElementById('canvasTab').classList.toggle('active', isCanvas);
     document.getElementById('libraryTab').classList.toggle('active', isLibrary);
     document.getElementById('exploreTab').classList.toggle('active', isExplore);
+    document.getElementById('homeTab').setAttribute('aria-selected', String(isHome));
     document.getElementById('canvasTab').setAttribute('aria-selected', String(isCanvas));
     document.getElementById('libraryTab').setAttribute('aria-selected', String(isLibrary));
     document.getElementById('exploreTab').setAttribute('aria-selected', String(isExplore));
@@ -1479,6 +1483,11 @@
   }
 
   selectTool.addEventListener('click', () => setTool('select'));
+  document.getElementById('homeTab').addEventListener('click', () => showPage('home'));
+  document.getElementById('brandHomeLink').addEventListener('click', event => { event.preventDefault(); showPage('home'); });
+  document.getElementById('homeStartDrawing').addEventListener('click', () => showPage('canvas'));
+  document.getElementById('homeExploreWork').addEventListener('click', () => showPage('explore'));
+  document.getElementById('homeCreateAccount').addEventListener('click', () => document.getElementById('accountButton').click());
   document.getElementById('canvasTab').addEventListener('click', () => showPage('canvas'));
   document.getElementById('libraryTab').addEventListener('click', () => showPage('library'));
   document.getElementById('exploreTab').addEventListener('click', () => showPage('explore'));
@@ -1900,7 +1909,7 @@
   const requestedUrl = new URL(window.location.href);
   if (!requestedUrl.searchParams.has('work') && !requestedUrl.searchParams.has('profile')) {
     const savedPage = getSavedActivePage();
-    if (savedPage !== 'canvas') requestAnimationFrame(() => showPage(savedPage));
+    requestAnimationFrame(() => showPage(savedPage));
   }
   updateBrushPreview();
   resizeCanvas(false);
