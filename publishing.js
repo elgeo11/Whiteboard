@@ -613,10 +613,12 @@
     );
     exploreGrid.replaceChildren();
     filtered.forEach(row => {
-      const card = document.createElement('a');
+      const card = document.createElement('article');
       card.className = 'explore-card';
-      card.href = publicUrl(row.public_id);
-      card.setAttribute('aria-label', 'Open ' + row.title);
+      const workLink = document.createElement('a');
+      workLink.className = 'explore-work-link';
+      workLink.href = publicUrl(row.public_id);
+      workLink.setAttribute('aria-label', 'Open ' + row.title);
       const preview = document.createElement('div');
       preview.className = 'explore-preview';
       if (row.previewUrl) {
@@ -643,8 +645,9 @@
       }
       const date = document.createElement('small');
       date.textContent = row.published_at ? 'Published ' + new Date(row.published_at).toLocaleDateString() : 'Public work';
-      meta.append(title, creator, date);
-      card.append(preview, meta);
+      meta.append(title, date);
+      workLink.append(preview, meta);
+      card.append(workLink, creator);
       exploreGrid.appendChild(card);
     });
     if (!filtered.length) {
