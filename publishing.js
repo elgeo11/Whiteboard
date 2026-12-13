@@ -634,15 +634,12 @@
       meta.className = 'explore-card-meta';
       const title = document.createElement('strong');
       title.textContent = row.title || 'Untitled work';
-      const creator = document.createElement('span');
+      const creator = row.username ? document.createElement('a') : document.createElement('span');
       creator.textContent = row.username ? '@' + row.username : (row.display_name || 'Community creator');
       if (row.username) {
-        const creatorLink = document.createElement('a');
-        creatorLink.className = 'explore-creator-link';
-        creatorLink.href = profileUrl(row.username);
-        creatorLink.textContent = '@' + row.username;
-        creatorLink.addEventListener('click', event => event.stopPropagation());
-        creator.replaceWith(creatorLink);
+        creator.className = 'explore-creator-link';
+        creator.href = profileUrl(row.username);
+        creator.addEventListener('click', event => event.stopPropagation());
       }
       const date = document.createElement('small');
       date.textContent = row.published_at ? 'Published ' + new Date(row.published_at).toLocaleDateString() : 'Public work';
