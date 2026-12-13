@@ -1003,6 +1003,9 @@
   const exploreMore = document.getElementById('exploreMore');
   const refreshExplore = document.getElementById('refreshExplore');
   let exploreRows = [];
+  const EXPLORE_SEARCH_STORAGE_KEY = 'simplewhiteboard-explore-search';
+  try { exploreSearch.value = sessionStorage.getItem(EXPLORE_SEARCH_STORAGE_KEY) || ''; }
+  catch (error) { console.warn('[SimpleWhiteboard] Could not restore Explore search:', error); }
   let exploreOffset = 0;
   let exploreHasMore = true;
   let exploreLoading = false;
@@ -1121,7 +1124,11 @@
     }
   }
 
-  exploreSearch.addEventListener('input', renderExploreCards);
+  exploreSearch.addEventListener('input', () => {
+    try { sessionStorage.setItem(EXPLORE_SEARCH_STORAGE_KEY, exploreSearch.value); }
+    catch (error) { console.warn('[SimpleWhiteboard] Could not save Explore search:', error); }
+    renderExploreCards();
+  });
   refreshExplore.addEventListener('click', () => loadExplore(true));
   exploreMore.addEventListener('click', () => loadExplore(false));
   window.addEventListener('simplewhiteboard:explore-request', () => {
