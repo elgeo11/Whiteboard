@@ -22,6 +22,7 @@
       <nav class="page-tabs" aria-label="Main views">
         <button class="page-tab active" id="canvasTab" type="button" aria-selected="true">Canvas</button>
         <button class="page-tab" id="libraryTab" type="button" aria-selected="false">Library</button>
+        <button class="page-tab" id="exploreTab" type="button" aria-selected="false">Explore</button>
       </nav>
       <div class="appbar-tools"><button class="account-button" id="accountButton" type="button">Sign in</button><button class="theme-toggle" id="themeToggle" type="button" aria-label="Switch to dark mode" title="Toggle dark mode"><span class="theme-icon" aria-hidden="true">☾</span></button></div>
       <div class="app-actions" id="editorActions">
@@ -163,6 +164,16 @@
         <canvas id="board" aria-label="Whiteboard drawing canvas" tabindex="0"></canvas>
         <canvas id="selectionOverlay" aria-hidden="true"></canvas>
       </div>
+    </main>
+
+    <main class="explore-view" id="exploreView" hidden>
+      <div class="explore-heading">
+        <div><h1>Explore</h1><p>Discover public whiteboards shared by the community.</p></div>
+        <div class="explore-search-wrap"><input id="exploreSearch" type="search" placeholder="Search public work…" aria-label="Search public work"><button class="action-button" id="refreshExplore" type="button">Refresh</button></div>
+      </div>
+      <p class="explore-status" id="exploreStatus" role="status" aria-live="polite">Loading public work…</p>
+      <div class="explore-grid" id="exploreGrid"></div>
+      <button class="action-button explore-more" id="exploreMore" type="button" hidden>Load more</button>
     </main>
 
     <main class="library-view" id="libraryView" hidden>
