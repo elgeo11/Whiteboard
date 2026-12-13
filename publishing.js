@@ -1034,7 +1034,13 @@
         save.setAttribute('aria-label',saved?'Remove saved artwork':'Save artwork');
       };
       like.addEventListener('click',async()=>{try{liked=await toggleWorkRelation('work_likes',row.id,liked);likeCount+=liked?1:-1;updateActions();}catch(e){profileEditFeedback.textContent=e.message;}});
-      save.addEventListener('click',async()=>{try{saved=await toggleWorkRelation('work_saves',row.id,saved);saveCount+=saved?1:-1;updateActions();}catch(e){profileEditFeedback.textContent=e.message;}});
+      save.textContent = saved ? 'Saved' : 'Save';
+      save.addEventListener('click',async()=>{
+        const url = new URL(publicUrl(row.public_id));
+        history.pushState(null, '', url);
+        await loadPublicWork();
+        if (viewedPublicWork) openSavePublishedDialog();
+      });
       updateActions(); actions.append(like,save); card.append(link,actions); profileWorkGrid.appendChild(card);
     }
   }
