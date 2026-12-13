@@ -169,7 +169,7 @@
     <main class="explore-view" id="exploreView" hidden>
       <div class="explore-heading">
         <div><h1>Explore</h1><p>Discover public whiteboards shared by the community.</p></div>
-        <div class="explore-search-wrap"><input id="exploreSearch" type="search" placeholder="Search public work…" aria-label="Search public work"><button class="action-button" id="refreshExplore" type="button">Refresh</button></div>
+        <div class="explore-search-wrap"><input id="exploreSearch" type="search" placeholder="Search public work…" aria-label="Search public work"><input id="creatorSearch" type="search" placeholder="Search creators…" aria-label="Search creators"><button class="action-button" id="refreshExplore" type="button">Refresh</button></div>
       </div>
       <p class="explore-status" id="exploreStatus" role="status" aria-live="polite">Loading public work…</p>
       <div class="explore-grid" id="exploreGrid"></div>
@@ -186,8 +186,22 @@
             <span id="profileUsername">@creator</span>
             <p id="profileBio"></p>
           </div>
+          <div class="profile-header-actions"><button class="action-button primary" id="followProfileButton" type="button" hidden>Follow</button><button class="action-button" id="editProfileButton" type="button" hidden>Edit profile</button></div>
         </section>
-        <div class="profile-work-heading"><h2>Published work</h2><span id="profileWorkCount"></span></div>
+        <section class="profile-stats" aria-label="Creator statistics">
+          <div><strong id="profilePostsStat">0</strong><span>Posts</span></div>
+          <div><strong id="profileFollowingStat">0</strong><span>Following</span></div>
+          <div><strong id="profileFollowersStat">0</strong><span>Followers</span></div>
+          <div><strong id="profileLikesStat">0</strong><span>Likes</span></div>
+          <div><strong id="profileSavesStat">0</strong><span>Saves</span></div>
+        </section>
+        <form class="profile-edit-form" id="profileEditForm" hidden>
+          <label for="editDisplayName">Display name</label><input id="editDisplayName" maxlength="40" placeholder="Your display name">
+          <label for="editBio">Bio</label><textarea id="editBio" maxlength="240" rows="3" placeholder="Tell people about yourself"></textarea>
+          <p id="profileEditFeedback" role="status"></p>
+          <div><button class="action-button primary" type="submit">Save profile</button><button class="action-button" id="cancelProfileEdit" type="button">Cancel</button></div>
+        </form>
+        <div class="profile-work-heading"><h2>Artworks</h2><span id="profileWorkCount"></span></div>
         <p class="profile-status" id="profileStatus" role="status" aria-live="polite">Loading profile…</p>
         <div class="explore-grid profile-work-grid" id="profileWorkGrid"></div>
       </div>
