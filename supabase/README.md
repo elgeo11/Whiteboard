@@ -105,3 +105,18 @@ Public URLs use the app's current origin with a `?work=<public-id>` query parame
 - Public viewing renders the structured document, including its native strokes, shapes and text, rather than relying only on the preview PNG.
 - Raster checkpoints (for example, bucket-fill content) remain raster elements inside the document.
 - Account profile editing, Explore discovery, public profile pages, copying another user's work into the Library, moderation/report UI, and administrator tools are later milestones.
+
+
+## Professional account and published-artwork experience
+
+The account flow includes sign-up password confirmation, sign-in, email confirmation resend, password reset/recovery, sign-out, public creator profiles, profile editing and profile avatar uploads. Avatar uploads use the public `profile-avatars` bucket with owner-scoped write policies.
+
+Published artwork pages include creator attribution, like/unlike, save-to-Library, share-link copy, report submission, and comments. Comments are publicly readable only while the parent work is published; signed-in users can create comments and manage their own comments. Reports use the existing constrained reason categories.
+
+Saving a published artwork creates a separate local editable document copy in IndexedDB. The default destination is the automatically created `Saved Published Artworks` folder, and the user can choose any existing Library folder. Source work metadata is retained on the local project and file. The copy is independent of the creator's published original.
+
+Additional migrations:
+- `20261213150000_work_comments.sql`
+- `20261213160000_profile_avatars.sql`
+
+Apply pending migrations to the linked remote Supabase project with `npx.cmd supabase@latest db push --dry-run --remote`, review the listed migration names, then `npx.cmd supabase@latest db push --remote`.
