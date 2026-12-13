@@ -265,6 +265,9 @@
   let viewedPublicWork = null;
   let viewedPublicDocument = null;
   let viewedPublicCreator = null;
+  let publicWorkLoadSequence = 0;
+  let publicCommentsLoadSequence = 0;
+  let publicActionsLoadSequence = 0;
   const savePublishedModal = document.getElementById('savePublishedModal');
   const savePublishedForm = document.getElementById('savePublishedForm');
   const savedArtworkName = document.getElementById('savedArtworkName');
@@ -278,6 +281,11 @@
   const publicCommentInput = document.getElementById('publicCommentInput');
   const publicCommentStatus = document.getElementById('publicCommentStatus');
   const publicCommentList = document.getElementById('publicCommentList');
+  const reportModal = document.getElementById('reportModal');
+  const reportForm = document.getElementById('reportForm');
+  const reportReason = document.getElementById('reportReason');
+  const reportDetails = document.getElementById('reportDetails');
+  const reportFeedback = document.getElementById('reportFeedback');
 
 
   function publishMessage(message, kind = '') {
@@ -520,16 +528,18 @@
       }
 
       const now = new Date().toISOString();
-      const { error: updateError } = await client.from('works').update({
+      const { data: updatedWork, error: updateError } = await client.from('works').update({
         title,
         public_id: publicId,
         status: 'published',
         published_version_id: versionId,
         published_at: now
-      }).eq('id', workId).eq('owner_id', currentUser.id);
+      }).eq('id', workId).eq('owner_id', currentUser.id)
+        .select('id, title, public_id, status, published_at').maybeSingle();
       if (updateError) throw updateError;
+      if (!updatedWork) throw new Error('Publishing could not be completed because this work is no longer available to your account.');
 
-      managedWork = { id: workId, title, public_id: publicId, status: 'published', published_at: now };
+      managedWork = updatedWork;
       setMappedWorkId(projectId, workId);
       latestPublicUrl = publicUrl(publicId);
       publishedLinkText.textContent = latestPublicUrl;
@@ -540,8 +550,9 @@
       publishMessage('Published successfully. Your public link is ready to share.', 'success');
     } catch (error) {
       if (createdWork && workId) {
-        // Deleting a newly-created work cascades its just-created version row.
+        // A failed first publication must not leave a stale managedWork pointer.
         await client.from('works').delete().eq('id', workId);
+        if (managedWork?.id === workId) managedWork = null;
       }
       // Existing work versions are append-only under the current RLS policy.
       // Keep their uploaded objects together if the final publish update fails.
@@ -608,6 +619,15 @@
   async function loadPublicWork() {
     const requestedId = new URL(window.location.href).searchParams.get('work');
     if (!requestedId) return;
+    const requestSequence = ++publicWorkLoadSequence;
+    viewedPublicWork = null;
+    viewedPublicDocument = null;
+    viewedPublicCreator = null;
+    publicWorkDetails.hidden = true;
+    publicWorkDetails.setAttribute('aria-busy', 'true');
+    document.getElementById('copyPublicLink').hidden = false;
+    publicCommentList.replaceChildren();
+    publicCommentStatus.textContent = '';
     document.body.classList.add('public-view');
     document.getElementById('drawingToolbar').hidden = true;
     document.getElementById('editorActions').hidden = true;
@@ -619,6 +639,7 @@
     try {
       if (!client) throw new Error('Public work services are temporarily unavailable.');
       const work = await resolvePublicWork(requestedId);
+      if (requestSequence !== publicWorkLoadSequence) return;
       if (!work) throw new Error('This public work could not be found. It may have been unpublished or the link may be incorrect.');
       if (!work.published_version_id) throw new Error('This work does not have a published version.');
       const { data: version, error: versionError } = await client.from('work_versions')
@@ -628,9 +649,11 @@
       const { data: file, error: downloadError } = await client.storage.from('work-documents').download(version.document_path);
       if (downloadError) throw downloadError;
       const rawDocument = JSON.parse(await file.text());
+      if (requestSequence !== publicWorkLoadSequence) return;
       const normalized = window.SimpleWhiteboardDocument.normalize(rawDocument, null, 1600, 900);
       const { data: profile } = await client.from('profiles')
         .select('id, username, display_name').eq('id', work.owner_id).maybeSingle();
+      if (requestSequence !== publicWorkLoadSequence) return;
       viewedPublicWork = work;
       viewedPublicDocument = normalized.document;
       viewedPublicCreator = profile || null;
@@ -645,12 +668,21 @@
       document.getElementById('publicWorkPublishedDate').textContent = work.published_at ? 'Published ' + new Date(work.published_at).toLocaleDateString() : '';
       publicWorkDetails.hidden = false;
       await refreshPublicArtworkActions();
+      if (requestSequence !== publicWorkLoadSequence) return;
       await loadPublicComments();
+      if (requestSequence !== publicWorkLoadSequence) return;
+      publicWorkDetails.setAttribute('aria-busy', 'false');
       copyPublicLink.onclick = async () => {
         const copied = await copyText(latestPublicUrl);
         copyPublicLink.textContent = copied ? 'Link copied' : 'Copy failed';
       };
     } catch (error) {
+      if (requestSequence !== publicWorkLoadSequence) return;
+      viewedPublicWork = null;
+      viewedPublicDocument = null;
+      viewedPublicCreator = null;
+      publicWorkDetails.hidden = true;
+      publicWorkDetails.setAttribute('aria-busy', 'false');
       document.getElementById('publicWorkTitle').textContent = 'Unable to display this work';
       document.getElementById('publicWorkAuthor').textContent = error.message || 'Please check the link and try again.';
       document.getElementById('copyPublicLink').hidden = true;
@@ -704,18 +736,30 @@
 
   async function savePublishedArtwork() {
     if (!currentUser || !viewedPublicWork || !viewedPublicDocument) throw new Error('Sign in to save this artwork.');
+    const workAtSave = viewedPublicWork;
+    const userAtSave = currentUser;
     const result = await window.simpleWhiteboardEditor.savePublishedCopy(
       viewedPublicDocument, savedArtworkName.value, savedArtworkFolder.value,
-      { workId: viewedPublicWork.id, publicId: viewedPublicWork.public_id, username: viewedPublicCreator?.username, title: viewedPublicWork.title }
+      { workId: workAtSave.id, publicId: workAtSave.public_id, username: viewedPublicCreator?.username, title: workAtSave.title }
     );
-    const { data: existingSave, error: saveReadError } = await client.from('work_saves').select('work_id')
-      .eq('user_id', currentUser.id).eq('work_id', viewedPublicWork.id).maybeSingle();
-    if (saveReadError) throw saveReadError;
-    if (!existingSave) {
-      const { error: saveInsertError } = await client.from('work_saves').insert({ user_id: currentUser.id, work_id: viewedPublicWork.id });
-      if (saveInsertError) console.warn('[SimpleWhiteboard] Copy saved locally, but save count could not be updated:', saveInsertError);
+    // The local copy is the primary operation. A cloud counter failure must not
+    // make a successful copy appear to have failed and invite duplicate saves.
+    let counterUpdated = true;
+    try {
+      const { data: existingSave, error: saveReadError } = await client.from('work_saves').select('work_id')
+        .eq('user_id', userAtSave.id).eq('work_id', workAtSave.id).maybeSingle();
+      if (saveReadError) throw saveReadError;
+      if (!existingSave) {
+        const { error: saveInsertError } = await client.from('work_saves').insert({ user_id: userAtSave.id, work_id: workAtSave.id });
+        if (saveInsertError) throw saveInsertError;
+      }
+    } catch (error) {
+      counterUpdated = false;
+      console.warn('[SimpleWhiteboard] Copy saved locally, but save count could not be updated:', error);
     }
-    setSavePublishedFeedback('Saved to "' + result.folderName + '" as "' + result.projectName + '".', 'success');
+    setSavePublishedFeedback(counterUpdated
+      ? 'Saved to "' + result.folderName + '" as "' + result.projectName + '".'
+      : 'Your copy was saved to the Library, but the public save count could not be updated.', 'success');
     publicSaveButton.textContent = 'Saved to Library';
     publicSaveButton.classList.add('primary');
     window.dispatchEvent(new CustomEvent('simplewhiteboard:library-updated'));
@@ -723,12 +767,18 @@
 
   async function refreshPublicArtworkActions() {
     if (!viewedPublicWork) return;
-    const [{ count: likeCount }, ownLike, ownSave, { data: saves }] = await Promise.all([
+    const workId = viewedPublicWork.id;
+    const userId = currentUser?.id || null;
+    const requestSequence = ++publicActionsLoadSequence;
+    const [{ count: likeCount }, ownLike, ownSave, saveCountResult] = await Promise.all([
       client.from('work_likes').select('*', { count:'exact', head:true }).eq('work_id', viewedPublicWork.id),
       currentUser ? client.from('work_likes').select('work_id').eq('work_id',viewedPublicWork.id).eq('user_id',currentUser.id).maybeSingle() : Promise.resolve({data:null}),
       currentUser ? client.from('work_saves').select('work_id').eq('work_id',viewedPublicWork.id).eq('user_id',currentUser.id).maybeSingle() : Promise.resolve({data:null}),
-      client.rpc('get_work_save_count', { target_work_id: viewedPublicWork.id })
+      client.rpc('get_work_save_count', { target_work_id: workId })
     ]);
+    if (requestSequence !== publicActionsLoadSequence || viewedPublicWork?.id !== workId || (currentUser?.id || null) !== userId) return;
+    if (saveCountResult.error) console.warn('[SimpleWhiteboard] Could not load save count:', saveCountResult.error);
+    const saves = saveCountResult.data;
     const liked = Boolean(ownLike.data);
     const isOwnWork = Boolean(currentUser && viewedPublicCreator?.id === currentUser.id);
     publicFollowButton.hidden = isOwnWork;
@@ -795,14 +845,19 @@
   });
 
   async function loadPublicComments() {
+    if (!viewedPublicWork) return;
     publicCommentList.replaceChildren();
     publicCommentStatus.textContent = 'Loading comments…';
+    const workId = viewedPublicWork.id;
+    const requestSequence = ++publicCommentsLoadSequence;
     const { data, error } = await client.from('work_comments')
-      .select('id, user_id, body, created_at').eq('work_id', viewedPublicWork.id)
+      .select('id, user_id, body, created_at').eq('work_id', workId)
       .order('created_at', { ascending:false }).limit(50);
-    if (error) { publicCommentStatus.textContent = error.message; return; }
+    if (requestSequence !== publicCommentsLoadSequence || viewedPublicWork?.id !== workId) return;
+    if (error) { publicCommentStatus.textContent = 'Comments are temporarily unavailable.'; console.error('[SimpleWhiteboard] Comment loading failed:', error); return; }
     const ids = [...new Set((data || []).map(comment => comment.user_id))];
     const { data: profiles } = ids.length ? await client.from('profiles').select('id, username, display_name').in('id',ids) : {data:[]};
+    if (requestSequence !== publicCommentsLoadSequence || viewedPublicWork?.id !== workId) return;
     const byId = new Map((profiles || []).map(profile => [profile.id,profile]));
     (data || []).forEach(comment => {
       const profile = byId.get(comment.user_id);
@@ -829,32 +884,52 @@
 
   publicCommentForm.addEventListener('submit', async event => {
     event.preventDefault();
-    if (!currentUser) { openModal(); return; }
+    if (!viewedPublicWork) return;
+    if (!currentUser) { openModal(); setFeedback('Sign in to join the discussion.'); return; }
     const body = publicCommentInput.value.trim();
     if (!body || body.length > 1000) return;
     const submit = publicCommentForm.querySelector('button[type="submit"]');
+    const workId = viewedPublicWork.id;
+    const userId = currentUser.id;
     submit.disabled = true;
     try {
-      const { error } = await client.from('work_comments').insert({ work_id:viewedPublicWork.id, user_id:currentUser.id, body });
+      const { error } = await client.from('work_comments').insert({ work_id:workId, user_id:userId, body });
       if (error) throw error;
       publicCommentInput.value = '';
-      await loadPublicComments();
+      if (viewedPublicWork?.id === workId) await loadPublicComments();
     } catch (error) { publicCommentStatus.textContent = error.message || 'Could not post comment.'; }
     finally { submit.disabled = false; }
   });
 
-  document.getElementById('reportPublicWork').addEventListener('click', async () => {
-    if (!currentUser) { openModal(); return; }
-    const choices = ['inappropriate', 'copyright', 'spam', 'harassment', 'other'];
-    const choice = window.prompt('Select a report reason by number:\n1. Inappropriate content\n2. Copyright concern\n3. Spam\n4. Harassment\n5. Other');
-    if (choice === null) return;
-    const reason = choices[Number(choice) - 1];
-    if (!reason) { window.alert('Choose a number from 1 to 5.'); return; }
-    const details = window.prompt('Additional details (optional):') || '';
-    const { error } = await client.from('reports').insert({ reporter_id:currentUser.id, work_id:viewedPublicWork.id, reason, details:details.slice(0,1000) });
-    if (error) window.alert(error.message || 'Could not submit report.');
-    else window.alert('Thank you. Your report has been submitted.');
+  document.getElementById('reportPublicWork').addEventListener('click', () => {
+    if (!currentUser) { openModal(); setFeedback('Sign in to report this artwork.'); return; }
+    if (!viewedPublicWork) return;
+    reportDetails.value = '';
+    reportReason.value = 'inappropriate';
+    reportFeedback.textContent = '';
+    reportFeedback.className = 'account-feedback';
+    reportModal.hidden = false;
   });
+  reportForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!currentUser || !viewedPublicWork) return;
+    const submit = reportForm.querySelector('button[type="submit"]');
+    const workId = viewedPublicWork.id;
+    submit.disabled = true;
+    try {
+      const { error } = await client.from('reports').insert({ reporter_id:currentUser.id, work_id:workId, reason:reportReason.value, details:reportDetails.value.trim().slice(0,1000) });
+      if (error) throw error;
+      reportFeedback.textContent = 'Thank you. Your report has been submitted.';
+      reportFeedback.className = 'account-feedback success';
+      window.setTimeout(() => { reportModal.hidden = true; }, 900);
+    } catch (error) {
+      reportFeedback.textContent = error.message || 'Could not submit your report.';
+      reportFeedback.className = 'account-feedback error';
+    } finally { submit.disabled = false; }
+  });
+  document.getElementById('closeReportModal').addEventListener('click', () => { reportModal.hidden = true; });
+  document.getElementById('cancelReport').addEventListener('click', () => { reportModal.hidden = true; });
+  reportModal.addEventListener('click', event => { if (event.target === reportModal) reportModal.hidden = true; });
 
   publishButton.addEventListener('click', openPublishDialog);
   publishForm.addEventListener('submit', publishCurrentWork);
