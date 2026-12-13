@@ -1522,6 +1522,66 @@
   projectSort.addEventListener('change', () => { persistLibraryNavigationState(); renderLibrary(); });
   document.getElementById('gridViewBtn').addEventListener('click', () => { projectView = 'grid'; persistLibraryNavigationState(); renderLibrary(); });
   document.getElementById('listViewBtn').addEventListener('click', () => { projectView = 'list'; persistLibraryNavigationState(); renderLibrary(); });
+  document.getElementById('clearProjectSelection').addEventListener('click', () => {
+    selectedProjectIds.clear();
+    projectList.querySelectorAll('.project-select-control input').forEach(input => { input.checked = false; });
+    updateBulkSelectionUI();
+  });
+  document.getElementById('bulkDeleteProjects').addEventListener('click', async () => {
+    const ids = [...selectedProjectIds];
+    if (!ids.length) return;
+    if (!await confirmAction({ title: 'Delete selected projects?', message: 'Delete ' + ids.length + ' selected ' + (ids.length === 1 ? 'project' : 'projects') + ' and all their drawings? This cannot be undone.', confirmLabel: 'Delete all' })) return;
+    try {
+      const db = await openDatabase();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(['projects', 'files'], 'readwrite');
+        const projects = tx.objectStore('projects'), files = tx.objectStore('files');
+        ids.forEach(id => {
+          const request = files.index('projectId').getAllKeys(id);
+          request.onsuccess = () => request.result.forEach(key => files.delete(key));
+          projects.delete(id);
+        });
+        tx.oncomplete = resolve;
+        tx.onerror = tx.onabort = () => reject(tx.error || new Error('Could not delete selected projects.'));
+      });
+      if (ids.includes(currentProjectId)) { currentProjectId = null; currentFileId = null; currentProjectName = ''; currentFileName = 'Untitled'; setDirty(false); }
+      selectedProjectIds.clear(); updateBulkSelectionUI();
+      showToast(ids.length + ' project' + (ids.length === 1 ? '' : 's') + ' deleted');
+      renderLibrary();
+    } catch (error) { showToast(error.message || 'Could not delete selected projects.'); }
+  });
+  document.getElementById('bulkMoveProjects').addEventListener('click', async () => {
+    if (!selectedProjectIds.size) return;
+    const folders = (await getAllFolders()).filter(folder => folder.id !== selectedFolderId).sort((a,b) => a.name.localeCompare(b.name));
+    if (!folders.length) { showToast('Create another folder before moving these projects.'); return; }
+    bulkMoveFolder.replaceChildren();
+    folders.forEach(folder => { const option = document.createElement('option'); option.value = folder.id; option.textContent = folder.name; bulkMoveFolder.append(option); });
+    bulkMoveModal.hidden = false;
+  });
+  document.getElementById('cancelBulkMove').addEventListener('click', () => { bulkMoveModal.hidden = true; });
+  bulkMoveModal.addEventListener('click', event => { if (event.target === bulkMoveModal) bulkMoveModal.hidden = true; });
+  bulkMoveForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const ids = [...selectedProjectIds], destinationId = bulkMoveFolder.value;
+    if (!ids.length || !destinationId) return;
+    const submit = bulkMoveForm.querySelector('[type="submit"]'); submit.disabled = true;
+    try {
+      const db = await openDatabase();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction('projects', 'readwrite'), store = tx.objectStore('projects');
+        ids.forEach(id => {
+          const request = store.get(id);
+          request.onsuccess = () => { if (request.result) { request.result.folderId = destinationId; request.result.updatedAt = Date.now(); store.put(request.result); } };
+        });
+        tx.oncomplete = resolve;
+        tx.onerror = tx.onabort = () => reject(tx.error || new Error('Could not move selected projects.'));
+      });
+      selectedProjectIds.clear(); updateBulkSelectionUI(); bulkMoveModal.hidden = true;
+      showToast(ids.length + ' project' + (ids.length === 1 ? '' : 's') + ' moved');
+      renderLibrary();
+    } catch (error) { showToast(error.message || 'Could not move selected projects.'); }
+    finally { submit.disabled = false; }
+  });
   document.getElementById('themeToggle').addEventListener('click', toggleTheme);
   document.getElementById('exportBtn').addEventListener('click', exportPNG);
 
