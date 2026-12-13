@@ -72,6 +72,35 @@
   let selectedFolderId = null;
   let projectView = 'grid';
   const ACTIVE_PAGE_STORAGE_KEY = 'simplewhiteboard-active-page';
+  const LIBRARY_FOLDER_STORAGE_KEY = 'simplewhiteboard-library-folder';
+  const LIBRARY_SORT_STORAGE_KEY = 'simplewhiteboard-library-sort';
+  const LIBRARY_VIEW_STORAGE_KEY = 'simplewhiteboard-library-view';
+
+  function readSessionValue(key, fallback = '') {
+    try { return sessionStorage.getItem(key) ?? fallback; }
+    catch (error) { console.warn('[SimpleWhiteboard] Could not restore navigation state:', error); return fallback; }
+  }
+
+  function writeSessionValue(key, value) {
+    try {
+      if (value === null || value === undefined || value === '') sessionStorage.removeItem(key);
+      else sessionStorage.setItem(key, String(value));
+    } catch (error) { console.warn('[SimpleWhiteboard] Could not save navigation state:', error); }
+  }
+
+  function restoreLibraryNavigationState() {
+    selectedFolderId = readSessionValue(LIBRARY_FOLDER_STORAGE_KEY, '') || null;
+    const savedSort = readSessionValue(LIBRARY_SORT_STORAGE_KEY, 'updated');
+    projectSort.value = ['updated', 'name', 'created'].includes(savedSort) ? savedSort : 'updated';
+    const savedView = readSessionValue(LIBRARY_VIEW_STORAGE_KEY, 'grid');
+    projectView = savedView === 'list' ? 'list' : 'grid';
+  }
+
+  function persistLibraryNavigationState() {
+    writeSessionValue(LIBRARY_FOLDER_STORAGE_KEY, selectedFolderId);
+    writeSessionValue(LIBRARY_SORT_STORAGE_KEY, projectSort.value);
+    writeSessionValue(LIBRARY_VIEW_STORAGE_KEY, projectView);
+  }
 
   function saveActivePage(page) {
     try { sessionStorage.setItem(ACTIVE_PAGE_STORAGE_KEY, page); }
@@ -972,6 +1001,7 @@
     card.append(icon, meta, actions);
     const openFolder = () => {
       selectedFolderId = folder.id;
+      persistLibraryNavigationState();
       renderLibrary();
     };
     card.addEventListener('click', event => { if (!event.target.closest('button')) openFolder(); });
@@ -1014,7 +1044,8 @@
       const folder = folders.find(item => item.id === selectedFolderId);
       if (!folder) {
         selectedFolderId = null;
-            renderLibrary();
+        persistLibraryNavigationState();
+        renderLibrary();
         return;
       }
       const projects = await getFolderProjects(folder.id);
@@ -1446,11 +1477,12 @@
   document.getElementById('newBtn').addEventListener('click', newBoard);
   libraryBack.addEventListener('click', () => {
     selectedFolderId = null;
+    persistLibraryNavigationState();
     renderLibrary();
   });
-  projectSort.addEventListener('change', renderLibrary);
-  document.getElementById('gridViewBtn').addEventListener('click', () => { projectView = 'grid'; renderLibrary(); });
-  document.getElementById('listViewBtn').addEventListener('click', () => { projectView = 'list'; renderLibrary(); });
+  projectSort.addEventListener('change', () => { persistLibraryNavigationState(); renderLibrary(); });
+  document.getElementById('gridViewBtn').addEventListener('click', () => { projectView = 'grid'; persistLibraryNavigationState(); renderLibrary(); });
+  document.getElementById('listViewBtn').addEventListener('click', () => { projectView = 'list'; persistLibraryNavigationState(); renderLibrary(); });
   document.getElementById('themeToggle').addEventListener('click', toggleTheme);
   document.getElementById('exportBtn').addEventListener('click', exportPNG);
 
@@ -1761,6 +1793,7 @@
   });
 
   applySavedTheme();
+  restoreLibraryNavigationState();
   const requestedUrl = new URL(window.location.href);
   if (!requestedUrl.searchParams.has('work') && !requestedUrl.searchParams.has('profile')) {
     const savedPage = getSavedActivePage();
