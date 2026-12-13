@@ -734,3 +734,20 @@ body.public-view .public-comment { border-radius:9px; }
   body.public-view .public-work-actions .action-button { flex:1 1 calc(50% - 8px); }
   body.public-view .public-work-info h1 { font-size:20px; }
 }
+
+
+/* Multi-select Library management */
+.project-card-tile { position:relative; }
+.project-select-control { position:absolute; z-index:1; top:9px; left:9px; display:grid; place-items:center; width:27px; height:27px; border:1px solid #cfd4dc; border-radius:6px; background:#ffffffed; box-shadow:0 1px 4px #00000018; cursor:pointer; }
+.project-select-control input { width:16px; height:16px; margin:0; accent-color:var(--accent); cursor:pointer; }
+.project-grid.list-mode .project-select-control { top:50%; left:9px; transform:translateY(-50%); }
+.project-grid.list-mode .project-preview { margin-left:38px; }
+.bulk-selection-bar { display:flex; align-items:center; justify-content:space-between; gap:12px; max-width:1000px; margin:0 auto 14px; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--ink); font-size:12px; }
+.bulk-selection-bar > div { display:flex; align-items:center; flex-wrap:wrap; gap:7px; }
+.action-button.danger { color:var(--danger); border-color:color-mix(in srgb, var(--danger) 40%, var(--line)); }
+.confirm-action-dialog > p { margin:12px 0 20px; color:var(--muted); font-size:13px; line-height:1.55; }
+@media (max-width:560px) {
+  .bulk-selection-bar { align-items:flex-start; flex-direction:column; }
+  .bulk-selection-bar > div { width:100%; }
+  .bulk-selection-bar .action-button { flex:1; }
+}
