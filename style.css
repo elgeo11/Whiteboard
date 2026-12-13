@@ -1039,3 +1039,40 @@ body.dark-mode .home-footer > span:first-child { color:#dbe4da; }
 .bucket-tool-button { position:relative; }
 .bucket-tool-letter { display:grid; width:100%; height:100%; place-items:center; font-size:14px; font-weight:750; letter-spacing:-.7px; }
 .bucket-tool-button.active .bucket-tool-letter { color:var(--accent-ink, #fff); }
+
+/* Homepage: use a real, self-contained product-board image asset. */
+.home-product { transform:none; }
+.home-product-image {
+  display:block;
+  width:100%;
+  height:auto;
+  aspect-ratio:1000 / 562;
+  object-fit:cover;
+  background:#20262d;
+}
+.home-product-caption { flex-wrap:wrap; }
+.home-product-shortcuts {
+  display:flex;
+  align-items:center;
+  gap:5px;
+  white-space:nowrap;
+}
+.home-product-shortcuts kbd {
+  min-width:17px;
+  padding:2px 4px;
+  border:1px solid #d5dbd3;
+  border-radius:3px;
+  color:#465448;
+  background:#f4f6f2;
+  font:10px ui-monospace,monospace;
+  text-align:center;
+}
+body.dark-mode .home-product-shortcuts kbd {
+  color:#e0e9df;
+  border-color:#526254;
+  background:#2b362e;
+}
+@media (max-width:700px) {
+  .home-product-image { aspect-ratio:1000 / 562; }
+  .home-product-caption { align-items:flex-start; flex-direction:column; }
+}

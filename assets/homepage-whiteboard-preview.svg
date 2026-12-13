@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="562" viewBox="0 0 1000 562" role="img" aria-labelledby="title desc">
+<title id="title">SimpleWhiteboard project planning canvas</title>
+<desc id="desc">A realistic whiteboard workspace with a project flowchart, checklist, geometry drawing and pinned sticky notes.</desc>
+<defs>
+ <pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#dfe4dc"/></pattern>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#283128" flood-opacity=".18"/></filter>
+ <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6" fill="none" stroke="#1c2a22" stroke-width="1.2"/></marker>
+</defs>
+<rect width="1000" height="562" rx="18" fill="#1d2329"/>
+<rect x="0" y="0" width="1000" height="43" fill="#252c33"/>
+<path d="M24 28l9-19 8 8-18 11z" fill="none" stroke="#9bd29d" stroke-width="3" stroke-linejoin="round"/>
+<text x="54" y="27" fill="#edf1ed" font-family="Arial,sans-serif" font-size="17" font-weight="700">Simple<tspan fill="#a8d7a4">Whiteboard</tspan></text>
+<text x="220" y="27" fill="#cbd2d8" font-family="Arial,sans-serif" font-size="12">Home</text><text x="286" y="27" fill="#fff" font-family="Arial,sans-serif" font-size="12" font-weight="700">Canvas</text><path d="M282 37h45" stroke="#9bd29d" stroke-width="2"/>
+<text x="355" y="27" fill="#cbd2d8" font-family="Arial,sans-serif" font-size="12">Library</text><text x="430" y="27" fill="#cbd2d8" font-family="Arial,sans-serif" font-size="12">Explore</text>
+<rect x="820" y="9" width="74" height="26" rx="5" fill="#303941" stroke="#4b555e"/><text x="833" y="26" fill="#edf1ed" font-family="Arial,sans-serif" font-size="11">@elgeo</text>
+<circle cx="918" cy="22" r="12" fill="#303941" stroke="#4b555e"/><path d="M918 13v18M909 22h18" stroke="#dce5dc" stroke-width="1"/>
+<rect x="0" y="43" width="1000" height="49" fill="#20272e"/><path d="M0 92H1000" stroke="#39434b"/>
+<g fill="none" stroke="#e8ece8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M27 58l16 16M27 74l16-16"/><path d="M69 74l13-18 10 11-17 10z"/><path d="M119 57h18v20h-18zM124 53v4M132 53v4"/><path d="M165 58h18v17h-18zM168 62h12M168 67h12"/></g>
+<rect x="57" y="50" width="34" height="34" rx="6" fill="#41684b"/><text x="105" y="73" fill="#dce5dc" font-family="Arial,sans-serif" font-size="11">123</text><text x="148" y="73" fill="#dce5dc" font-family="Arial,sans-serif" font-size="11">ABC</text>
+<rect x="198" y="50" width="34" height="34" rx="6" fill="#303941"/><text x="209" y="73" fill="#dce5dc" font-family="Arial,sans-serif" font-size="17" font-weight="700">B</text>
+<g><circle cx="276" cy="67" r="10" fill="#f8faf8"/><circle cx="304" cy="67" r="10" fill="#c9d0ce"/><circle cx="332" cy="67" r="10" fill="#f04b46"/><circle cx="360" cy="67" r="10" fill="#f3a43c"/><circle cx="388" cy="67" r="10" fill="#f5dc65"/></g>
+<path d="M430 67h105" stroke="#d7ded9" stroke-width="4" stroke-linecap="round"/><circle cx="477" cy="67" r="7" fill="#fff"/><path d="M595 58l-9 9 9 9M619 58l9 9-9 9" fill="none" stroke="#dce5dc" stroke-width="2"/>
+<rect x="8" y="105" width="984" height="449" rx="13" fill="#fbfcfa"/>
+<rect x="8" y="105" width="984" height="449" rx="13" fill="url(#dots)"/>
+<text x="61" y="166" fill="#172019" font-family="Trebuchet MS,Arial,sans-serif" font-size="43" font-style="italic">Project Plan</text>
+<path d="M35 184Q140 140 270 173" fill="none" stroke="#82b88c" stroke-width="7" stroke-linecap="round" opacity=".8"/>
+<g fill="none" stroke="#172019" stroke-width="2.2" stroke-linecap="round" marker-end="url(#arrow)">
+ <path d="M189 250V279"/><path d="M189 326V351H105V379"/><path d="M189 351H282V379"/><path d="M105 425V445H195V465"/>
+</g>
+<g filter="url(#shadow)" font-family="Trebuchet MS,Arial,sans-serif" text-anchor="middle">
+ <rect x="127" y="207" width="125" height="43" rx="10" fill="#e1f0df" stroke="#315c3c" stroke-width="2"/><text x="189" y="235" fill="#172019" font-size="20" font-style="italic">Idea</text>
+ <rect x="127" y="280" width="125" height="46" rx="10" fill="#fff" stroke="#26332a" stroke-width="2"/><text x="189" y="309" fill="#172019" font-size="20" font-style="italic">Plan</text>
+ <rect x="44" y="380" width="122" height="45" rx="10" fill="#fff0b8" stroke="#26332a" stroke-width="2"/><text x="105" y="409" fill="#172019" font-size="19" font-style="italic">Create</text>
+ <rect x="221" y="380" width="122" height="45" rx="10" fill="#fff0b8" stroke="#26332a" stroke-width="2"/><text x="282" y="409" fill="#172019" font-size="19" font-style="italic">Test</text>
+ <rect x="133" y="465" width="125" height="43" rx="10" fill="#e1f0df" stroke="#315c3c" stroke-width="2"/><text x="195" y="493" fill="#172019" font-size="20" font-style="italic">Finish</text>
+</g>
+<rect x="386" y="180" width="250" height="177" rx="8" fill="#fff" stroke="#303b33" stroke-width="1.5"/>
+<rect x="407" y="164" width="106" height="31" rx="15" fill="#d9ebd8"/><text x="420" y="186" fill="#1c2a22" font-family="Trebuchet MS,Arial,sans-serif" font-size="19" font-style="italic">To Do:</text>
+<g font-family="Trebuchet MS,Arial,sans-serif" font-size="18" fill="#172019"><text x="443" y="229">Plan the lesson</text><text x="443" y="267">Draft ideas</text><text x="443" y="305">Add examples</text><text x="443" y="343">Review</text></g>
+<g fill="none" stroke="#172019" stroke-width="2"><rect x="409" y="211" width="19" height="19" rx="2"/><rect x="409" y="249" width="19" height="19" rx="2"/><rect x="409" y="287" width="19" height="19" rx="2"/><rect x="409" y="325" width="19" height="19" rx="2"/></g><path d="M412 219l6 7 12-17" fill="none" stroke="#287346" stroke-width="3"/>
+<g fill="none" stroke="#172019" stroke-width="2.4" stroke-linejoin="round"><path d="M715 187L715 296L855 296Z"/><path d="M715 280h16v16"/><path d="M715 187l140 109"/></g>
+<path d="M724 276l9-9m-3 22l13-13m-2 23l10-10m-5-42l8-8m-1 24l9-9" stroke="#a9cbaa" stroke-width="3" opacity=".8"/>
+<g fill="#172019" font-family="Trebuchet MS,Arial,sans-serif" font-size="21" font-style="italic"><text x="693" y="247">3</text><text x="778" y="324">4</text><text x="786" y="218">5</text><text x="870" y="230" font-size="25">3² + 4² = 5²</text><text x="883" y="270" font-size="21">9 + 16 = 25</text></g>
+<path d="M865 286Q920 304 950 281" fill="none" stroke="#467a54" stroke-width="3" stroke-linecap="round"/>
+<g filter="url(#shadow)" font-family="Trebuchet MS,Arial,sans-serif" font-style="italic" text-anchor="middle">
+ <g transform="rotate(-4 463 430)"><rect x="405" y="390" width="112" height="100" rx="3" fill="#ffe79b"/><circle cx="461" cy="394" r="6" fill="#77a77a"/><text x="461" y="437" fill="#252b20" font-size="21">Draft</text><text x="461" y="462" fill="#252b20" font-size="21">ideas</text><path d="M439 473h44" stroke="#333" stroke-width="2"/></g>
+ <g transform="rotate(-2 574 430)"><rect x="524" y="390" width="112" height="100" rx="3" fill="#ffe79b"/><circle cx="580" cy="394" r="6" fill="#77a77a"/><text x="580" y="449" fill="#252b20" font-size="21">Review</text><path d="M551 462h57" stroke="#333" stroke-width="2"/></g>
+ <g transform="rotate(-6 690 430)"><rect x="645" y="390" width="105" height="100" rx="3" fill="#ffe79b"/><circle cx="698" cy="394" r="6" fill="#77a77a"/><text x="698" y="438" fill="#252b20" font-size="20">Next</text><text x="698" y="462" fill="#252b20" font-size="20">steps</text></g>
+</g>
+<ellipse cx="872" cy="431" rx="91" ry="62" fill="none" stroke="#83a98a" stroke-width="3"/>
+<g fill="#172019" font-family="Trebuchet MS,Arial,sans-serif" font-size="18" font-style="italic"><text x="824" y="414">• Examples</text><text x="824" y="444">• Exercises</text><text x="824" y="474">• Homework</text></g>
+<path d="M741 470l17 24-11-3-7 11z" fill="#252d34" stroke="#fff" stroke-width="2"/><rect x="758" y="493" width="31" height="15" rx="4" fill="#d54c49"/><text x="765" y="504" fill="#fff" font-family="Arial,sans-serif" font-size="9">You</text>
+</svg>

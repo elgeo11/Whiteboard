@@ -676,49 +676,77 @@
   }
 
   function fillBucket(point) {
-    const width = canvas.width, height = canvas.height;
+    const width = canvas.width;
+    const height = canvas.height;
+    const totalPixels = width * height;
+    if (!width || !height || totalPixels > 16000000) {
+      showToast('Canvas is too large to fill safely');
+      return;
+    }
+
     const startX = Math.max(0, Math.min(width - 1, Math.floor(point.x)));
     const startY = Math.max(0, Math.min(height - 1, Math.floor(point.y)));
     let imageData;
-    try { imageData = ctx.getImageData(0, 0, width, height); }
-    catch { showToast('Bucket fill is unavailable for this canvas'); return; }
-    const pixels = imageData.data;
-    const seedIndex = (startY * width + startX) * 4;
-    const target = [pixels[seedIndex], pixels[seedIndex + 1], pixels[seedIndex + 2]];
-    const hex = color.slice(1);
-    const replacement = [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4, 6), 16)];
-    if (target.every((channel, i) => Math.abs(channel - replacement[i]) <= 1)) return;
-    const tolerance = 26;
-    const matches = index => Math.abs(pixels[index] - target[0]) <= tolerance &&
-      Math.abs(pixels[index + 1] - target[1]) <= tolerance &&
-      Math.abs(pixels[index + 2] - target[2]) <= tolerance;
-    const stack = new Int32Array(width * height);
-    let stackSize = 0, changed = false;
-    stack[stackSize++] = startY * width + startX;
-    while (stackSize) {
-      const seed = stack[--stackSize];
-      const y = Math.floor(seed / width);
-      let x = seed - y * width;
-      let index = (y * width + x) * 4;
-      if (!matches(index)) continue;
-      while (x > 0 && matches(index - 4)) { x--; index -= 4; }
-      let spanUp = false, spanDown = false;
-      for (; x < width && matches(index); x++, index += 4) {
-        pixels[index] = replacement[0]; pixels[index + 1] = replacement[1];
-        pixels[index + 2] = replacement[2]; pixels[index + 3] = 255;
-        changed = true;
-        if (y > 0) {
-          const up = index - width * 4;
-          if (matches(up)) { if (!spanUp) { stack[stackSize++] = (y - 1) * width + x; spanUp = true; } }
-          else spanUp = false;
-        }
-        if (y < height - 1) {
-          const down = index + width * 4;
-          if (matches(down)) { if (!spanDown) { stack[stackSize++] = (y + 1) * width + x; spanDown = true; } }
-          else spanDown = false;
-        }
-      }
+    try {
+      imageData = ctx.getImageData(0, 0, width, height);
+    } catch {
+      showToast('Bucket fill is unavailable for this canvas');
+      return;
     }
+
+    const pixels = imageData.data;
+    const original = new Uint8ClampedArray(pixels);
+    const seedPixel = startY * width + startX;
+    const seedIndex = seedPixel * 4;
+    const target = [original[seedIndex], original[seedIndex + 1], original[seedIndex + 2]];
+    const hex = color.replace('#', '');
+    const replacement = [
+      parseInt(hex.slice(0, 2), 16),
+      parseInt(hex.slice(2, 4), 16),
+      parseInt(hex.slice(4, 6), 16)
+    ];
+
+    if (target.every((channel, i) => Math.abs(channel - replacement[i]) <= 1)) return;
+
+    const tolerance = 26;
+    const matches = index =>
+      Math.abs(original[index] - target[0]) <= tolerance &&
+      Math.abs(original[index + 1] - target[1]) <= tolerance &&
+      Math.abs(original[index + 2] - target[2]) <= tolerance;
+
+    // Mark pixels when queued, not when popped, so adjacent spans cannot
+    // enqueue the same pixel repeatedly and overflow the work stack.
+    const visited = new Uint8Array(totalPixels);
+    const stack = new Int32Array(totalPixels);
+    let stackSize = 0;
+    let changed = false;
+    stack[stackSize++] = seedPixel;
+    visited[seedPixel] = 1;
+
+    while (stackSize > 0) {
+      const pixel = stack[--stackSize];
+      const x = pixel % width;
+      const index = pixel * 4;
+      if (!matches(index)) continue;
+
+      pixels[index] = replacement[0];
+      pixels[index + 1] = replacement[1];
+      pixels[index + 2] = replacement[2];
+      pixels[index + 3] = 255;
+      changed = true;
+
+      const enqueue = nextPixel => {
+        if (nextPixel < 0 || nextPixel >= totalPixels || visited[nextPixel]) return;
+        visited[nextPixel] = 1;
+        if (matches(nextPixel * 4)) stack[stackSize++] = nextPixel;
+      };
+
+      if (x > 0) enqueue(pixel - 1);
+      if (x < width - 1) enqueue(pixel + 1);
+      if (pixel >= width) enqueue(pixel - width);
+      if (pixel < totalPixels - width) enqueue(pixel + width);
+    }
+
     if (changed) {
       ctx.putImageData(imageData, 0, 0);
       documentElements = [rasterCheckpointElement(canvas.toDataURL('image/png'))];
