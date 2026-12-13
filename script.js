@@ -1612,6 +1612,13 @@
       const folders = await getAllFolders();
       return folders.sort((a, b) => a.name.localeCompare(b.name));
     },
+    async createLibraryFolder(name) {
+      const clean = String(name || '').trim();
+      if (!clean) throw new Error('Enter a folder name.');
+      const existing = (await getAllFolders()).find(folder => folder.name.toLowerCase() === clean.toLowerCase());
+      if (existing) return existing;
+      return createFolder(clean);
+    },
     async savePublishedCopy(documentData, projectName, folderId, source = {}) {
       const normalized = window.SimpleWhiteboardDocument.normalize(documentData, null, canvas.width, canvas.height);
       const cleanName = String(projectName || 'Saved artwork').trim().slice(0, 60) || 'Saved artwork';
