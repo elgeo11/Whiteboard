@@ -650,8 +650,13 @@
       viewedPublicDocument, savedArtworkName.value, savedArtworkFolder.value,
       { workId: viewedPublicWork.id, publicId: viewedPublicWork.public_id, username: viewedPublicCreator?.username, title: viewedPublicWork.title }
     );
-    const { error } = await client.from('work_saves').upsert({ user_id: currentUser.id, work_id: viewedPublicWork.id }, { onConflict: 'user_id,work_id' });
-    if (error) throw error;
+    const { data: existingSave, error: saveReadError } = await client.from('work_saves').select('work_id')
+      .eq('user_id', currentUser.id).eq('work_id', viewedPublicWork.id).maybeSingle();
+    if (saveReadError) throw saveReadError;
+    if (!existingSave) {
+      const { error: saveInsertError } = await client.from('work_saves').insert({ user_id: currentUser.id, work_id: viewedPublicWork.id });
+      if (saveInsertError) throw saveInsertError;
+    }
     setSavePublishedFeedback('Saved to "' + result.folderName + '" as "' + result.projectName + '".', 'success');
     publicSaveButton.textContent = 'Saved to Library';
     publicSaveButton.classList.add('primary');
