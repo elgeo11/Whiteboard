@@ -79,14 +79,15 @@
 
   function toggleTheme() {
     const dark = document.body.classList.toggle('dark-mode');
-    localStorage.setItem('whiteboard-theme', dark ? 'dark' : 'light');
+    try { localStorage.setItem('whiteboard-theme', dark ? 'dark' : 'light'); } catch (error) { console.warn('[SimpleWhiteboard] Theme preference could not be saved:', error); }
     const button = document.getElementById('themeToggle');
     button.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
     button.querySelector('.theme-icon').textContent = dark ? '☀' : '☾';
   }
 
   function applySavedTheme() {
-    const dark = localStorage.getItem('whiteboard-theme') === 'dark';
+    let dark = false;
+    try { dark = localStorage.getItem('whiteboard-theme') === 'dark'; } catch (error) { console.warn('[SimpleWhiteboard] Theme preference could not be read:', error); }
     document.body.classList.toggle('dark-mode', dark);
     const button = document.getElementById('themeToggle');
     button.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
@@ -116,6 +117,7 @@
     if (dbPromise) return dbPromise;
     dbPromise = new Promise((resolve, reject) => {
       if (!('indexedDB' in window)) {
+        dbPromise = null;
         reject(new Error('Local storage is not available in this browser.'));
         return;
       }
@@ -150,8 +152,9 @@
         }
       };
       request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error || new Error('Could not open local storage.'));
-      request.onblocked = () => reject(new Error('Close other Whiteboard tabs and try again.'));
+      request.onerror = () => { dbPromise = null; reject(request.error || new Error('Could not open local storage.')); };
+      request.onblocked = () => { dbPromise = null; reject(new Error('Close other Whiteboard tabs and try again.')); };
+
     });
     return dbPromise;
   }
