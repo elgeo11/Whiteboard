@@ -652,3 +652,52 @@ body.dark-mode .profile-stats,body.dark-mode .profile-edit-form { background:var
   .explore-search-wrap { flex-wrap:wrap; }
   .explore-search-wrap #creatorSearch { flex:1 1 100%; width:100%; }
 }
+
+/* Professional account recovery and validation controls */
+.account-extra-actions { display:flex; justify-content:flex-end; gap:14px; margin:4px 0 10px; }
+.text-button { padding:3px 0; border:0; color:var(--accent); background:transparent; font:inherit; font-size:11px; cursor:pointer; }
+.text-button:hover { text-decoration:underline; }
+.signup-password-confirm { display:grid; gap:6px; margin-top:10px; }
+.signup-password-confirm label { color:var(--ink); font-size:12px; font-weight:600; }
+.signup-password-confirm input { width:100%; min-height:38px; padding:8px 10px; border:1px solid var(--line); border-radius:5px; background:var(--panel); color:var(--ink); font:inherit; font-size:13px; }
+
+/* Published artwork detail and community interaction layout */
+body.public-view .workspace { flex:0 0 min(66vh,760px); min-height:300px; }
+.public-work-bar { min-height:54px; }
+.public-work-heading { flex:1 1 auto; }
+.public-author-link { color:var(--accent); font-size:11px; text-decoration:none; }
+.public-author-link:hover { text-decoration:underline; }
+.public-work-actions { display:flex; flex:0 0 auto; align-items:center; gap:7px; flex-wrap:wrap; }
+.public-work-actions .action-button { min-height:32px; }
+.public-work-details { flex:1 1 auto; min-height:220px; overflow-y:auto; padding:22px clamp(18px,5vw,64px) 36px; border-top:1px solid var(--line); background:var(--workspace); }
+.public-work-info,.public-comments { max-width:1000px; margin:0 auto; }
+.public-work-info { display:flex; align-items:flex-start; justify-content:space-between; gap:20px; padding-bottom:18px; border-bottom:1px solid var(--line); }
+.public-work-info h1 { margin:0 0 6px; color:var(--ink); font-size:20px; }
+.public-work-info p { margin:0; color:var(--muted); font-size:12px; }
+.public-work-stats { display:flex; flex-wrap:wrap; gap:14px; color:var(--muted); font-size:11px; }
+.public-work-stats strong { color:var(--ink); font-variant-numeric:tabular-nums; }
+.public-comments { padding-top:18px; }
+.public-comments h2 { margin:0 0 12px; color:var(--ink); font-size:15px; }
+.public-comment-form { display:flex; align-items:flex-end; gap:9px; }
+.public-comment-form textarea { flex:1 1 auto; min-height:54px; padding:9px 10px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:var(--ink); font:inherit; font-size:12px; resize:vertical; }
+.public-comment-list { display:grid; gap:10px; margin-top:14px; }
+.public-comment { padding:11px 13px; border:1px solid var(--line); border-radius:7px; background:var(--card); }
+.public-comment a { color:var(--accent); font-size:12px; text-decoration:none; }
+.public-comment p { margin:6px 0; color:var(--ink); font-size:12px; line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; }
+.public-comment small { color:var(--muted); font-size:10px; }
+#publicCommentStatus { color:var(--muted); font-size:11px; }
+.profile-avatar { overflow:hidden; }
+.profile-avatar img { width:100%; height:100%; object-fit:cover; border-radius:inherit; }
+#editAvatarFile { padding:7px; border:1px dashed var(--line); border-radius:5px; color:var(--muted); background:var(--workspace); font-size:11px; }
+@media (max-width:760px) {
+  body.public-view .workspace { flex-basis:58vh; }
+  .public-work-bar { align-items:flex-start; flex-wrap:wrap; }
+  .public-work-actions { width:100%; }
+  .public-work-info { flex-direction:column; }
+}
+@media (max-width:560px) {
+  body.public-view .workspace { flex-basis:52vh; min-height:240px; }
+  .public-work-details { padding:16px 13px 26px; }
+  .public-work-actions .action-button { flex:1 1 auto; }
+  .public-comment-form { align-items:stretch; flex-direction:column; }
+}
