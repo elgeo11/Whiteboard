@@ -602,3 +602,6 @@ body.dark-mode .profile-header-card { border-color:var(--line); background:var(-
   .profile-avatar { flex-basis:56px; width:56px; height:56px; font-size:22px; }
   .profile-heading-copy h1 { font-size:19px; }
 }
+
+.explore-work-link { display:block; color:inherit; text-decoration:none; }
+.explore-card > .explore-creator-link { display:inline-block; margin:0 12px 11px; }
