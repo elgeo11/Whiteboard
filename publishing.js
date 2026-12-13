@@ -802,9 +802,13 @@
 
   document.getElementById('reportPublicWork').addEventListener('click', async () => {
     if (!currentUser) { openModal(); return; }
-    const reason = window.prompt('Why are you reporting this artwork?');
-    if (!reason || !reason.trim()) return;
-    const { error } = await client.from('reports').insert({ reporter_id:currentUser.id, work_id:viewedPublicWork.id, reason:reason.trim().slice(0,80) });
+    const choices = ['inappropriate', 'copyright', 'spam', 'harassment', 'other'];
+    const choice = window.prompt('Select a report reason by number:\n1. Inappropriate content\n2. Copyright concern\n3. Spam\n4. Harassment\n5. Other');
+    if (choice === null) return;
+    const reason = choices[Number(choice) - 1];
+    if (!reason) { window.alert('Choose a number from 1 to 5.'); return; }
+    const details = window.prompt('Additional details (optional):') || '';
+    const { error } = await client.from('reports').insert({ reporter_id:currentUser.id, work_id:viewedPublicWork.id, reason, details:details.slice(0,1000) });
     if (error) window.alert(error.message || 'Could not submit report.');
     else window.alert('Thank you. Your report has been submitted.');
   });
