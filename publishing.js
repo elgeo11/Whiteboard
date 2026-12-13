@@ -108,7 +108,7 @@
     }));
   }
 
-  button.addEventListener('click', openModal);
+  button.addEventListener('click', () => currentUser && currentProfile?.username ? loadPublicProfile(currentProfile.username) : openModal());
   closeButton.addEventListener('click', closeModal);
   modal.addEventListener('click', event => { if (event.target === modal) closeModal(); });
   passwordVisibilityButton.addEventListener('click', () => {
@@ -932,7 +932,90 @@
     }
   });
 
-  loadRequestedProfile();
+
+  editProfileButton.addEventListener('click', () => {
+    if (!viewedProfile || !currentUser || viewedProfile.id !== currentUser.id) return;
+    editDisplayName.value = viewedProfile.display_name || '';
+    editBio.value = viewedProfile.bio || '';
+    profileEditFeedback.textContent = '';
+    profileEditForm.hidden = false;
+  });
+  document.getElementById('cancelProfileEdit').addEventListener('click', () => { profileEditForm.hidden = true; });
+  profileEditForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!currentUser || !viewedProfile || viewedProfile.id !== currentUser.id) return;
+    const nextName = editDisplayName.value.trim();
+    const nextBio = editBio.value.trim();
+    if (nextName.length > 40 || nextBio.length > 240) {
+      profileEditFeedback.textContent = 'Display name must be at most 40 characters and bio at most 240.';
+      return;
+    }
+    const saveButton = profileEditForm.querySelector('button[type="submit"]');
+    saveButton.disabled = true;
+    try {
+      const { data, error } = await client.from('profiles').update({
+        display_name: nextName, bio: nextBio
+      }).eq('id', currentUser.id).select('id, username, display_name, bio, avatar_path').single();
+      if (error) throw error;
+      currentProfile = data;
+      viewedProfile = data;
+      profileDisplayName.textContent = data.display_name || data.username;
+      profileBio.textContent = data.bio || '';
+      profileBio.hidden = !data.bio;
+      profileAvatar.textContent = (data.display_name || data.username).trim()[0].toUpperCase();
+      profileEditForm.hidden = true;
+      profileEditFeedback.textContent = 'Profile updated.';
+      displayName.textContent = data.display_name || '@' + data.username;
+    } catch (error) {
+      profileEditFeedback.textContent = error.message || 'Could not update your profile.';
+    } finally { saveButton.disabled = false; }
+  });
+
+  const creatorSearch = document.getElementById('creatorSearch');
+  const creatorSearchResults = document.getElementById('creatorSearchResults');
+  let creatorSearchRequest = 0;
+  creatorSearch.addEventListener('input', async () => {
+    const term = creatorSearch.value.trim();
+    const requestId = ++creatorSearchRequest;
+    creatorSearchResults.replaceChildren();
+    creatorSearchResults.hidden = !term;
+    if (term.length < 2) return;
+    try {
+      const { data: matches, error } = await client.from('profiles')
+        .select('username, display_name').or('username.ilike.%' + term.replace(/[%_,]/g, '') + '%,display_name.ilike.%' + term.replace(/[%_,]/g, '') + '%')
+        .limit(8);
+      if (error) throw error;
+      if (requestId !== creatorSearchRequest) return;
+      if (!matches?.length) {
+        const empty = document.createElement('p'); empty.textContent = 'No creators found.'; creatorSearchResults.appendChild(empty);
+      } else {
+        matches.forEach(profile => {
+          const link = document.createElement('a');
+          link.href = profileUrl(profile.username);
+          const strong = document.createElement('strong'); strong.textContent = profile.display_name || profile.username;
+          const username = document.createElement('span'); username.textContent = '@' + profile.username;
+          link.append(strong, username); creatorSearchResults.appendChild(link);
+        });
+      }
+    } catch (error) {
+      if (requestId === creatorSearchRequest) {
+        const message = document.createElement('p'); message.textContent = error.message || 'Creator search failed.'; creatorSearchResults.appendChild(message);
+      }
+    }
+  });
+  window.addEventListener('simplewhiteboard:auth-changed', event => {
+    const user = event.detail?.user;
+    const profile = event.detail?.profile;
+    if (user && profile?.username) {
+      button.textContent = '@' + profile.username;
+      if (new URL(window.location.href).searchParams.has('profile')) loadPublicProfile(profile.username);
+    } else {
+      button.textContent = 'Sign in';
+      followProfileButton.hidden = true;
+    }
+  });
+
+    loadRequestedProfile();
 
   if (!client) {
     button.disabled = true;
