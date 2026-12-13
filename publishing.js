@@ -709,7 +709,7 @@
     if (saveReadError) throw saveReadError;
     if (!existingSave) {
       const { error: saveInsertError } = await client.from('work_saves').insert({ user_id: currentUser.id, work_id: viewedPublicWork.id });
-      if (saveInsertError) throw saveInsertError;
+      if (saveInsertError) console.warn('[SimpleWhiteboard] Copy saved locally, but save count could not be updated:', saveInsertError);
     }
     setSavePublishedFeedback('Saved to "' + result.folderName + '" as "' + result.projectName + '".', 'success');
     publicSaveButton.textContent = 'Saved to Library';
@@ -779,7 +779,18 @@
       if (profile?.username) author.href = profileUrl(profile.username);
       const body = document.createElement('p'); body.textContent = comment.body;
       const date = document.createElement('small'); date.textContent = new Date(comment.created_at).toLocaleString();
-      item.append(author,body,date); publicCommentList.appendChild(item);
+      item.append(author,body,date);
+      if (currentUser && currentUser.id === comment.user_id) {
+        const remove = document.createElement('button');
+        remove.type = 'button'; remove.className = 'text-button'; remove.textContent = 'Delete';
+        remove.addEventListener('click', async () => {
+          const { error } = await client.from('work_comments').delete().eq('id',comment.id).eq('user_id',currentUser.id);
+          if (error) publicCommentStatus.textContent = error.message || 'Could not delete comment.';
+          else await loadPublicComments();
+        });
+        item.appendChild(remove);
+      }
+      publicCommentList.appendChild(item);
     });
     publicCommentStatus.textContent = data?.length ? '' : 'No comments yet. Start the conversation.';
   }
