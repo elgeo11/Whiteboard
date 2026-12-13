@@ -34,6 +34,12 @@
   const projectList = document.getElementById('projectList');
   const viewControls = document.getElementById('projectViewControls');
   const projectSort = document.getElementById('projectSort');
+  const bulkSelectionBar = document.getElementById('bulkSelectionBar');
+  const bulkSelectionCount = document.getElementById('bulkSelectionCount');
+  const bulkMoveModal = document.getElementById('bulkMoveModal');
+  const bulkMoveForm = document.getElementById('bulkMoveForm');
+  const bulkMoveFolder = document.getElementById('bulkMoveFolder');
+  const selectedProjectIds = new Set();
 
   const DB_NAME = 'simple-whiteboard-local';
   const DB_VERSION = 2;
@@ -115,6 +121,30 @@
       console.warn('[SimpleWhiteboard] Could not restore the active page:', error);
       return 'canvas';
     }
+  }
+
+  function confirmAction({ title = 'Are you sure?', message = 'Please confirm this action.', confirmLabel = 'Confirm', danger = true } = {}) {
+    const modal = document.getElementById('confirmActionModal');
+    const titleNode = document.getElementById('confirmActionTitle');
+    const messageNode = document.getElementById('confirmActionMessage');
+    const accept = document.getElementById('acceptConfirmAction');
+    const cancel = document.getElementById('cancelConfirmAction');
+    titleNode.textContent = title; messageNode.textContent = message; accept.textContent = confirmLabel;
+    accept.classList.toggle('danger', danger); accept.classList.toggle('primary', !danger);
+    modal.hidden = false;
+    return new Promise(resolve => {
+      let settled = false;
+      const finish = value => { if (settled) return; settled = true; modal.hidden = true; accept.removeEventListener('click', onAccept); cancel.removeEventListener('click', onCancel); modal.removeEventListener('click', onBackdrop); document.removeEventListener('keydown', onKeydown); resolve(value); };
+      const onAccept = () => finish(true), onCancel = () => finish(false);
+      const onBackdrop = event => { if (event.target === modal) finish(false); };
+      const onKeydown = event => { if (event.key === 'Escape' && !modal.hidden) finish(false); };
+      accept.addEventListener('click', onAccept); cancel.addEventListener('click', onCancel); modal.addEventListener('click', onBackdrop); document.addEventListener('keydown', onKeydown); cancel.focus();
+    });
+  }
+  window.simpleWhiteboardConfirm = confirmAction;
+  function updateBulkSelectionUI() {
+    const count = selectedProjectIds.size; bulkSelectionBar.hidden = count === 0;
+    bulkSelectionCount.textContent = count + (count === 1 ? ' project selected' : ' projects selected');
   }
 
   function makeId() {
@@ -1000,6 +1030,7 @@
     actions.append(rename, remove);
     card.append(icon, meta, actions);
     const openFolder = () => {
+      selectedProjectIds.clear(); updateBulkSelectionUI();
       selectedFolderId = folder.id;
       persistLibraryNavigationState();
       renderLibrary();
@@ -1043,6 +1074,7 @@
 
       const folder = folders.find(item => item.id === selectedFolderId);
       if (!folder) {
+        selectedProjectIds.clear(); updateBulkSelectionUI();
         selectedFolderId = null;
         persistLibraryNavigationState();
         renderLibrary();
@@ -1064,7 +1096,12 @@
         const latest = files[0];
         const tile = document.createElement('article');
         tile.className = 'project-card-tile';
-        tile.append(makePreview(latest ? latest.dataUrl : '', 'project-preview'));
+        const selectLabel = document.createElement('label'); selectLabel.className = 'project-select-control'; selectLabel.title = 'Select project';
+        const selectCheckbox = document.createElement('input'); selectCheckbox.type = 'checkbox'; selectCheckbox.checked = selectedProjectIds.has(project.id); selectCheckbox.setAttribute('aria-label', 'Select ' + project.name);
+        selectCheckbox.addEventListener('click', event => event.stopPropagation());
+        selectCheckbox.addEventListener('change', () => { if (selectCheckbox.checked) selectedProjectIds.add(project.id); else selectedProjectIds.delete(project.id); updateBulkSelectionUI(); });
+        selectLabel.append(selectCheckbox);
+        tile.append(selectLabel, makePreview(latest ? latest.dataUrl : '', 'project-preview'));
         const info = document.createElement('span');
         info.className = 'project-tile-info';
         const name = document.createElement('span');
@@ -1387,7 +1424,7 @@
   }
 
   async function deleteProject(project) {
-    if (!window.confirm('Delete project "' + project.name + '" and all its files?')) return;
+    if (!await confirmAction({ title: 'Delete project?', message: 'Delete “' + project.name + '” and all its drawings? This cannot be undone.', confirmLabel: 'Delete' })) return;
     try {
       const db = await openDatabase();
       await new Promise((resolve, reject) => {
@@ -1477,6 +1514,7 @@
   document.getElementById('saveBtn').addEventListener('click', saveCurrentProject);
   document.getElementById('newBtn').addEventListener('click', newBoard);
   libraryBack.addEventListener('click', () => {
+    selectedProjectIds.clear(); updateBulkSelectionUI();
     selectedFolderId = null;
     persistLibraryNavigationState();
     renderLibrary();
