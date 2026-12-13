@@ -76,14 +76,14 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $$
   select
     (select count(*) from public.works w where w.owner_id = target_profile_id and w.status = 'published'),
     (select count(*) from public.profile_follows f where f.follower_id = target_profile_id),
     (select count(*) from public.profile_follows f where f.followed_id = target_profile_id),
     (select count(*) from public.work_likes l join public.works w on w.id = l.work_id where w.owner_id = target_profile_id and w.status = 'published'),
     (select count(*) from public.work_saves s join public.works w on w.id = s.work_id where w.owner_id = target_profile_id and w.status = 'published');
-$;
+$$;
 revoke all on function public.get_profile_stats(uuid) from public;
 grant execute on function public.get_profile_stats(uuid) to anon, authenticated;
 
@@ -93,11 +93,11 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $$
   select count(*) from public.work_saves s
   join public.works w on w.id = s.work_id
   where s.work_id = target_work_id and w.status = 'published';
-$;
+$$;
 revoke all on function public.get_work_save_count(uuid) from public;
 grant execute on function public.get_work_save_count(uuid) to anon, authenticated;
 
