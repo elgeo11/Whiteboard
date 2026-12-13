@@ -1129,6 +1129,7 @@
     if (!window.confirm('Delete folder "' + folder.name + '"?')) return;
     await dbRequest('folders','readwrite',store => store.delete(folder.id));
     if (selectedFolderId === folder.id) selectedFolderId = null;
+    persistLibraryNavigationState();
     renderLibrary();
   }
 
@@ -1498,6 +1499,7 @@
       setDirty(false);
       saveModal.hidden = true;
       selectedFolderId = saveFolderSelect.value;
+      persistLibraryNavigationState();
       showToast('Saved to Library');
     } catch (error) {
       showToast(error.message || 'Could not save this drawing.');
@@ -1508,7 +1510,10 @@
 
   saveFolderSelect.addEventListener('change', async () => {
     if (saveFolderSelect.value === '__create_folder__') await promptCreateFolderFromSave();
-    else selectedFolderId = saveFolderSelect.value || null;
+    else {
+      selectedFolderId = saveFolderSelect.value || null;
+      persistLibraryNavigationState();
+    }
   });
   document.getElementById('cancelSave').addEventListener('click', () => { saveModal.hidden = true; });
   saveModal.addEventListener('click', event => { if (event.target === saveModal) saveModal.hidden = true; });
