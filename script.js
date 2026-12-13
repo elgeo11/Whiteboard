@@ -77,7 +77,7 @@
   let dirty = false;
   let selectedFolderId = null;
   let projectView = 'grid';
-  const ACTIVE_PAGE_STORAGE_KEY = 'simplewhiteboard-active-page';
+  const ACTIVE_PAGE_STORAGE_KEY = 'simplewhiteboard-active-page-v2';
   const LIBRARY_FOLDER_STORAGE_KEY = 'simplewhiteboard-library-folder';
   const LIBRARY_SORT_STORAGE_KEY = 'simplewhiteboard-library-sort';
   const LIBRARY_VIEW_STORAGE_KEY = 'simplewhiteboard-library-view';
