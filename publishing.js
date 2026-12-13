@@ -1025,6 +1025,7 @@
   const profileSavesStat = document.getElementById('profileSavesStat');
   const followProfileButton = document.getElementById('followProfileButton');
   const editProfileButton = document.getElementById('editProfileButton');
+  const profileSignOutButton = document.getElementById('profileSignOutButton');
   const profileEditForm = document.getElementById('profileEditForm');
   const editDisplayName = document.getElementById('editDisplayName');
   const editBio = document.getElementById('editBio');
@@ -1132,6 +1133,7 @@
       viewedProfile = profile;
       const isOwnProfile = Boolean(currentUser && currentUser.id === profile.id);
       editProfileButton.hidden = !isOwnProfile;
+      profileSignOutButton.hidden = !isOwnProfile;
       followProfileButton.hidden = isOwnProfile;
       profileEditForm.hidden = true;
       const name = profile.display_name || profile.username;
@@ -1237,6 +1239,30 @@
     }
   });
 
+
+  profileSignOutButton.addEventListener('click', async () => {
+    if (!currentUser || !viewedProfile || viewedProfile.id !== currentUser.id) return;
+    profileSignOutButton.disabled = true;
+    profileSignOutButton.textContent = 'Signing out…';
+    try {
+      const { error } = await client.auth.signOut();
+      if (error) throw error;
+      await refreshSession(null);
+      const url = new URL(window.location.href);
+      url.search = '';
+      url.hash = '';
+      history.pushState(null, '', url);
+      document.body.classList.remove('public-profile', 'public-view');
+      publicWorkDetails.hidden = true;
+      document.title = 'SimpleWhiteboard';
+      document.getElementById('exploreTab').click();
+    } catch (error) {
+      profileEditFeedback.textContent = error.message || 'Could not sign out.';
+    } finally {
+      profileSignOutButton.disabled = false;
+      profileSignOutButton.textContent = 'Sign out';
+    }
+  });
 
   editProfileButton.addEventListener('click', () => {
     if (!viewedProfile || !currentUser || viewedProfile.id !== currentUser.id) return;
