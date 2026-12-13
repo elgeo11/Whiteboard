@@ -981,6 +981,7 @@
   const profileEditForm = document.getElementById('profileEditForm');
   const editDisplayName = document.getElementById('editDisplayName');
   const editBio = document.getElementById('editBio');
+  const editAvatarFile = document.getElementById('editAvatarFile');
   const profileEditFeedback = document.getElementById('profileEditFeedback');
   let viewedProfile = null;
 
@@ -1038,6 +1039,19 @@
     }
   }
 
+  function renderProfileAvatar(profile, fallbackName) {
+    profileAvatar.replaceChildren();
+    if (profile.avatar_path && client) {
+      const { data } = client.storage.from('profile-avatars').getPublicUrl(profile.avatar_path);
+      const image = document.createElement('img');
+      image.src = data.publicUrl;
+      image.alt = (fallbackName || profile.username) + ' profile picture';
+      profileAvatar.appendChild(image);
+    } else {
+      profileAvatar.textContent = (fallbackName || profile.username || '?').trim()[0].toUpperCase();
+    }
+  }
+
   async function loadPublicProfile(username) {
     document.body.classList.add('public-profile');
     document.getElementById('editorView').hidden = true;
@@ -1071,7 +1085,7 @@
       profileUsername.textContent = '@' + profile.username;
       profileBio.textContent = profile.bio || '';
       profileBio.hidden = !profile.bio;
-      profileAvatar.textContent = (name.trim()[0] || profile.username[0] || '?').toUpperCase();
+      renderProfileAvatar(profile, name);
       document.title = '@' + profile.username + ' — SimpleWhiteboard';
       const { data: works, error: worksError } = await client.from('works')
         .select('id, title, public_id, published_version_id, published_at')
@@ -1189,8 +1203,20 @@
     const saveButton = profileEditForm.querySelector('button[type="submit"]');
     saveButton.disabled = true;
     try {
+      let avatarPath = viewedProfile.avatar_path || null;
+      const avatarFile = editAvatarFile.files?.[0];
+      if (avatarFile) {
+        if (!['image/png','image/jpeg','image/webp'].includes(avatarFile.type) || avatarFile.size > 2 * 1024 * 1024) {
+          throw new Error('Choose a PNG, JPEG or WebP image up to 2 MB.');
+        }
+        const extension = avatarFile.type === 'image/png' ? 'png' : avatarFile.type === 'image/webp' ? 'webp' : 'jpg';
+        const nextPath = currentUser.id + '/avatar-' + Date.now() + '.' + extension;
+        const { error: uploadError } = await client.storage.from('profile-avatars').upload(nextPath, avatarFile, { contentType:avatarFile.type, upsert:false });
+        if (uploadError) throw uploadError;
+        avatarPath = nextPath;
+      }
       const { data, error } = await client.from('profiles').update({
-        display_name: nextName, bio: nextBio
+        display_name: nextName, bio: nextBio, avatar_path: avatarPath
       }).eq('id', currentUser.id).select('id, username, display_name, bio, avatar_path').single();
       if (error) throw error;
       currentProfile = data;
@@ -1198,7 +1224,8 @@
       profileDisplayName.textContent = data.display_name || data.username;
       profileBio.textContent = data.bio || '';
       profileBio.hidden = !data.bio;
-      profileAvatar.textContent = (data.display_name || data.username).trim()[0].toUpperCase();
+      renderProfileAvatar(data, data.display_name || data.username);
+      editAvatarFile.value = '';
       profileEditForm.hidden = true;
       profileEditFeedback.textContent = 'Profile updated.';
       displayName.textContent = data.display_name || '@' + data.username;
