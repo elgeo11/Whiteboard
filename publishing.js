@@ -586,6 +586,130 @@
 
   loadPublicWork();
 
+
+  // Public Explore discovery: only currently published work is queried.
+  const exploreGrid = document.getElementById('exploreGrid');
+  const exploreStatus = document.getElementById('exploreStatus');
+  const exploreSearch = document.getElementById('exploreSearch');
+  const exploreMore = document.getElementById('exploreMore');
+  const refreshExplore = document.getElementById('refreshExplore');
+  let exploreRows = [];
+  let exploreOffset = 0;
+  let exploreHasMore = true;
+  let exploreLoading = false;
+  const EXPLORE_PAGE_SIZE = 24;
+
+  function setExploreStatus(message) {
+    exploreStatus.textContent = message;
+  }
+
+  function renderExploreCards() {
+    const query = exploreSearch.value.trim().toLowerCase();
+    const filtered = exploreRows.filter(row =>
+      (row.title || '').toLowerCase().includes(query) ||
+      (row.public_id || '').toLowerCase().includes(query) ||
+      (row.username || '').toLowerCase().includes(query) ||
+      (row.display_name || '').toLowerCase().includes(query)
+    );
+    exploreGrid.replaceChildren();
+    filtered.forEach(row => {
+      const card = document.createElement('a');
+      card.className = 'explore-card';
+      card.href = publicUrl(row.public_id);
+      card.setAttribute('aria-label', 'Open ' + row.title);
+      const preview = document.createElement('div');
+      preview.className = 'explore-preview';
+      if (row.previewUrl) {
+        const image = document.createElement('img');
+        image.src = row.previewUrl;
+        image.alt = '';
+        image.loading = 'lazy';
+        preview.appendChild(image);
+      } else {
+        const placeholder = document.createElement('span');
+        placeholder.textContent = 'Whiteboard';
+        preview.appendChild(placeholder);
+      }
+      const meta = document.createElement('div');
+      meta.className = 'explore-card-meta';
+      const title = document.createElement('strong');
+      title.textContent = row.title || 'Untitled work';
+      const creator = document.createElement('span');
+      creator.textContent = row.username ? '@' + row.username : (row.display_name || 'Community creator');
+      const date = document.createElement('small');
+      date.textContent = row.published_at ? 'Published ' + new Date(row.published_at).toLocaleDateString() : 'Public work';
+      meta.append(title, creator, date);
+      card.append(preview, meta);
+      exploreGrid.appendChild(card);
+    });
+    if (!filtered.length) {
+      setExploreStatus(query ? 'No public work matches your search.' : (exploreRows.length ? 'No public work to display.' : 'No public work has been published yet.'));
+    } else {
+      setExploreStatus(query ? filtered.length + ' matching public works' : 'Showing ' + exploreRows.length + ' public works');
+    }
+    exploreMore.hidden = !exploreHasMore || Boolean(query);
+  }
+
+  async function loadExplore(reset = false) {
+    if (!client || exploreLoading) return;
+    if (reset) {
+      exploreOffset = 0;
+      exploreRows = [];
+      exploreHasMore = true;
+      exploreGrid.replaceChildren();
+    }
+    if (!exploreHasMore) return;
+    exploreLoading = true;
+    refreshExplore.disabled = true;
+    exploreMore.disabled = true;
+    setExploreStatus('Loading public work…');
+    try {
+      const { data: works, error } = await client.from('works')
+        .select('id, title, public_id, owner_id, published_version_id, published_at')
+        .eq('status', 'published')
+        .not('published_version_id', 'is', null)
+        .order('published_at', { ascending: false })
+        .range(exploreOffset, exploreOffset + EXPLORE_PAGE_SIZE - 1);
+      if (error) throw error;
+      const page = works || [];
+      exploreOffset += page.length;
+      exploreHasMore = page.length === EXPLORE_PAGE_SIZE;
+      const ownerIds = [...new Set(page.map(item => item.owner_id))];
+      const { data: profiles, error: profileError } = ownerIds.length
+        ? await client.from('profiles').select('id, username, display_name').in('id', ownerIds)
+        : { data: [], error: null };
+      if (profileError) throw profileError;
+      const profileMap = new Map((profiles || []).map(profile => [profile.id, profile]));
+      const hydrated = await Promise.all(page.map(async work => {
+        const profile = profileMap.get(work.owner_id);
+        const row = { ...work, username: profile?.username || '', display_name: profile?.display_name || '', previewUrl: '' };
+        const { data: version, error: versionError } = await client.from('work_versions')
+          .select('preview_path').eq('id', work.published_version_id).maybeSingle();
+        if (!versionError && version?.preview_path) {
+          const { data: preview } = await client.storage.from('work-previews').download(version.preview_path);
+          if (preview) row.previewUrl = URL.createObjectURL(preview);
+        }
+        return row;
+      }));
+      exploreRows = exploreRows.concat(hydrated);
+      renderExploreCards();
+    } catch (error) {
+      setExploreStatus(error.message || 'Could not load Explore right now.');
+      console.error('[SimpleWhiteboard] Explore loading failed:', error);
+    } finally {
+      exploreLoading = false;
+      refreshExplore.disabled = false;
+      exploreMore.disabled = false;
+    }
+  }
+
+  exploreSearch.addEventListener('input', renderExploreCards);
+  refreshExplore.addEventListener('click', () => loadExplore(true));
+  exploreMore.addEventListener('click', () => loadExplore(false));
+  window.addEventListener('simplewhiteboard:explore-request', () => {
+    if (!exploreRows.length) loadExplore(true);
+  });
+
   if (!client) {
     button.disabled = true;
     button.title = 'Supabase account services are unavailable';
