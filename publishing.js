@@ -1063,6 +1063,7 @@
   }
 
   async function loadPublicProfile(username) {
+    publicWorkDetails.hidden = true;
     document.body.classList.add('public-profile');
     document.getElementById('editorView').hidden = true;
     document.getElementById('drawingToolbar').hidden = true;
@@ -1188,6 +1189,7 @@
     else if (url.searchParams.get('work')) loadPublicWork();
     else {
       document.body.classList.remove('public-profile', 'public-view');
+      publicWorkDetails.hidden = true;
       document.getElementById('exploreTab').click();
     }
   });
