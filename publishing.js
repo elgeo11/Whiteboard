@@ -13,6 +13,10 @@
   const usernameInput = document.getElementById('accountUsername');
   const emailInput = document.getElementById('accountEmail');
   const passwordInput = document.getElementById('accountPassword');
+  const passwordConfirmInput = document.getElementById('accountPasswordConfirm');
+  const confirmPasswordField = document.getElementById('confirmPasswordField');
+  const forgotPasswordButton = document.getElementById('forgotPasswordButton');
+  const resendConfirmationButton = document.getElementById('resendConfirmationButton');
   const passwordVisibilityButton = document.getElementById('togglePasswordVisibility');
   const submitButton = document.getElementById('accountSubmit');
   const feedback = document.getElementById('accountFeedback');
@@ -34,15 +38,22 @@
   function setMode(nextMode) {
     mode = nextMode;
     const creating = mode === 'signup';
-    signInMode.classList.toggle('active', !creating);
-    signUpMode.classList.toggle('active', creating);
+    const recovering = mode === 'recovery';
+    signInMode.hidden = recovering;
+    signUpMode.hidden = recovering;
+    modeSwitch.hidden = recovering;
     usernameField.hidden = !creating;
     usernameInput.required = creating;
     usernameInput.autocomplete = creating ? 'username' : 'off';
-    passwordInput.autocomplete = creating ? 'new-password' : 'current-password';
-    submitButton.textContent = creating ? 'Create account' : 'Sign in';
+    confirmPasswordField.hidden = !creating && !recovering;
+    passwordConfirmInput.required = creating || recovering;
+    passwordInput.autocomplete = creating || recovering ? 'new-password' : 'current-password';
+    forgotPasswordButton.hidden = creating || recovering;
+    resendConfirmationButton.hidden = true;
+    submitButton.textContent = creating ? 'Create account' : recovering ? 'Update password' : 'Sign in';
     intro.textContent = creating
-      ? 'Choose a unique username to create your SimpleWhiteboard account.'
+      ? 'Choose a unique username and a secure password.'
+      : recovering ? 'Choose a new password for your account.'
       : 'Sign in to publish work and manage your public profile.';
     setFeedback('');
   }
@@ -130,16 +141,32 @@
     }
     const email = emailInput.value.trim();
     const password = passwordInput.value;
+    const passwordConfirm = passwordConfirmInput.value;
     const username = usernameInput.value.trim().toLowerCase();
+    if ((mode === 'signup' || mode === 'recovery') && password.length < 8) {
+      setFeedback('Your password must contain at least 8 characters.', 'error');
+      return;
+    }
+    if ((mode === 'signup' || mode === 'recovery') && password !== passwordConfirm) {
+      setFeedback('The passwords do not match.', 'error');
+      return;
+    }
     if (mode === 'signup' && !/^[a-z0-9_]{3,24}$/.test(username)) {
       setFeedback('Username must be 3–24 characters and use only letters, numbers or underscores.', 'error');
       return;
     }
     submitButton.disabled = true;
-    submitButton.textContent = mode === 'signup' ? 'Creating…' : 'Signing in…';
+    submitButton.textContent = mode === 'signup' ? 'Creating…' : mode === 'recovery' ? 'Updating…' : 'Signing in…';
     setFeedback('');
     try {
-      if (mode === 'signup') {
+      if (mode === 'recovery') {
+        const { error } = await client.auth.updateUser({ password });
+        if (error) throw error;
+        setMode('signin');
+        passwordInput.value = '';
+        passwordConfirmInput.value = '';
+        setFeedback('Your password has been updated. You can now sign in.', 'success');
+      } else if (mode === 'signup') {
         const { data, error } = await client.auth.signUp({
           email,
           password,
@@ -152,6 +179,7 @@
           setFeedback('Account created successfully.', 'success');
         } else {
           setFeedback('Account created. Check your email to confirm the address, then sign in.');
+          resendConfirmationButton.hidden = false;
         }
       } else {
         const { data, error } = await client.auth.signInWithPassword({ email, password });
@@ -167,8 +195,34 @@
       setFeedback(message, 'error');
     } finally {
       submitButton.disabled = false;
-      submitButton.textContent = mode === 'signup' ? 'Create account' : 'Sign in';
+      submitButton.textContent = mode === 'signup' ? 'Create account' : mode === 'recovery' ? 'Update password' : 'Sign in';
     }
+  });
+
+  forgotPasswordButton.addEventListener('click', async () => {
+    if (!client) return;
+    const email = emailInput.value.trim();
+    if (!email) { setFeedback('Enter your email address first.', 'error'); emailInput.focus(); return; }
+    forgotPasswordButton.disabled = true;
+    try {
+      const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + window.location.pathname });
+      if (error) throw error;
+      setFeedback('If an account exists for this address, a password reset email has been sent.', 'success');
+    } catch (error) { setFeedback(error.message || 'Could not send the reset email.', 'error'); }
+    finally { forgotPasswordButton.disabled = false; }
+  });
+
+  resendConfirmationButton.addEventListener('click', async () => {
+    if (!client) return;
+    const email = emailInput.value.trim();
+    if (!email) { setFeedback('Enter your email address first.', 'error'); return; }
+    resendConfirmationButton.disabled = true;
+    try {
+      const { error } = await client.auth.resend({ type:'signup', email, options:{ emailRedirectTo:window.location.origin + window.location.pathname } });
+      if (error) throw error;
+      setFeedback('A new confirmation email has been sent.', 'success');
+    } catch (error) { setFeedback(error.message || 'Could not resend confirmation email.', 'error'); }
+    finally { resendConfirmationButton.disabled = false; }
   });
 
   signOutButton.addEventListener('click', async () => {
