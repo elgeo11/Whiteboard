@@ -87,4 +87,18 @@ $;
 revoke all on function public.get_profile_stats(uuid) from public;
 grant execute on function public.get_profile_stats(uuid) to anon, authenticated;
 
+create or replace function public.get_work_save_count(target_work_id uuid)
+returns bigint
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select count(*) from public.work_saves s
+  join public.works w on w.id = s.work_id
+  where s.work_id = target_work_id and w.status = 'published';
+$;
+revoke all on function public.get_work_save_count(uuid) from public;
+grant execute on function public.get_work_save_count(uuid) to anon, authenticated;
+
 commit;
