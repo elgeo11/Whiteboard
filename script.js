@@ -976,7 +976,8 @@
         name.textContent = project.name;
         const meta = document.createElement('span');
         meta.className = 'project-tile-meta';
-        meta.textContent = files.length + (files.length === 1 ? ' drawing' : ' drawings') + ' · ' + (latest ? 'Saved ' + formatDate(latest.updatedAt) : 'Empty project');
+        meta.textContent = files.length + (files.length === 1 ? ' drawing' : ' drawings') + ' · ' + (latest ? 'Saved ' + formatDate(latest.updatedAt) : 'Empty project') +
+          (project.sourceType === 'published-artwork' ? ' · Saved from ' + (project.sourceUsername ? '@' + project.sourceUsername : 'Explore') : '');
         info.append(name,meta);
         tile.append(info);
         const tileActions = document.createElement('div');
