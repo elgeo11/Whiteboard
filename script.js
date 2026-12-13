@@ -71,6 +71,22 @@
   let dirty = false;
   let selectedFolderId = null;
   let projectView = 'grid';
+  const ACTIVE_PAGE_STORAGE_KEY = 'simplewhiteboard-active-page';
+
+  function saveActivePage(page) {
+    try { sessionStorage.setItem(ACTIVE_PAGE_STORAGE_KEY, page); }
+    catch (error) { console.warn('[SimpleWhiteboard] Could not remember the active page:', error); }
+  }
+
+  function getSavedActivePage() {
+    try {
+      const page = sessionStorage.getItem(ACTIVE_PAGE_STORAGE_KEY);
+      return page === 'library' || page === 'explore' ? page : 'canvas';
+    } catch (error) {
+      console.warn('[SimpleWhiteboard] Could not restore the active page:', error);
+      return 'canvas';
+    }
+  }
 
   function makeId() {
     return window.crypto && typeof window.crypto.randomUUID === 'function'
@@ -856,6 +872,7 @@
   }
 
   function showPage(page, options = {}) {
+    if (page === 'canvas' || page === 'library' || page === 'explore') saveActivePage(page);
     const isCanvas = page === 'canvas';
     const isLibrary = page === 'library';
     const isExplore = page === 'explore';
@@ -1744,6 +1761,11 @@
   });
 
   applySavedTheme();
+  const requestedUrl = new URL(window.location.href);
+  if (!requestedUrl.searchParams.has('work') && !requestedUrl.searchParams.has('profile')) {
+    const savedPage = getSavedActivePage();
+    if (savedPage !== 'canvas') showPage(savedPage);
+  }
   updateBrushPreview();
   resizeCanvas(false);
   setTool('pen');
