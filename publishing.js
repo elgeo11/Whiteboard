@@ -1032,6 +1032,8 @@
   const editAvatarFile = document.getElementById('editAvatarFile');
   const profileEditFeedback = document.getElementById('profileEditFeedback');
   let viewedProfile = null;
+  let profileLoadingUsername = null;
+  let profileReloadRequested = false;
 
 
   async function toggleWorkRelation(table, workId, active) {
@@ -1045,7 +1047,10 @@
 
   async function renderProfileWorks(rows) {
     profileWorkGrid.replaceChildren();
-    for (const row of rows) {
+    // A profile query should return unique work IDs; keep the UI resilient if
+    // a repeated request or unexpected response contains the same work twice.
+    const uniqueRows = [...new Map(rows.map(row => [row.id, row])).values()];
+    for (const row of uniqueRows) {
       const card = document.createElement('article');
       card.className = 'explore-card profile-artwork-card';
       const link = document.createElement('a');
@@ -1107,6 +1112,15 @@
   }
 
   async function loadPublicProfile(username) {
+    const profileKey = String(username || '').toLowerCase();
+    if (profileLoadingUsername === profileKey) {
+      // Auth restoration can request the same profile while the URL-driven
+      // initial load is still running. Queue one fresh load after it completes
+      // so ownership controls reflect the restored session without double cards.
+      profileReloadRequested = true;
+      return;
+    }
+    profileLoadingUsername = profileKey;
     publicWorkDetails.hidden = true;
     document.body.classList.add('public-profile');
     document.getElementById('editorView').hidden = true;
@@ -1219,6 +1233,19 @@
       profileWorkCount.textContent = '';
       profileStatus.hidden = false;
       profileStatus.textContent = error.message || 'Could not load this creator profile.';
+    } finally {
+      if (profileLoadingUsername === profileKey) {
+        profileLoadingUsername = null;
+        if (profileReloadRequested) {
+          profileReloadRequested = false;
+          queueMicrotask(() => {
+            const activeUsername = new URL(window.location.href).searchParams.get('profile');
+            if (activeUsername && activeUsername.toLowerCase() === profileKey) {
+              loadPublicProfile(activeUsername);
+            }
+          });
+        }
+      }
     }
   }
 
