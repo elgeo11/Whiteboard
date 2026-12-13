@@ -1045,9 +1045,11 @@ body.dark-mode .home-footer > span:first-child { color:#dbe4da; }
 .home-product-image {
   display:block;
   width:100%;
+  max-width:100%;
   height:auto;
   aspect-ratio:1000 / 562;
-  object-fit:cover;
+  object-fit:contain;
+  object-position:center;
   background:#20262d;
 }
 .home-product-caption { flex-wrap:wrap; }
