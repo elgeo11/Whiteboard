@@ -247,6 +247,7 @@
           </div>
         </div>
       </div>
+      <div class="bulk-selection-bar" id="bulkSelectionBar" hidden><span id="bulkSelectionCount">0 selected</span><div><button class="action-button" id="bulkMoveProjects" type="button">Move selected</button><button class="action-button danger" id="bulkDeleteProjects" type="button">Delete selected</button><button class="text-button" id="clearProjectSelection" type="button">Clear selection</button></div></div>
       <div class="project-list" id="projectList"></div>
       <div class="library-empty" id="libraryEmpty" hidden></div>
     </main>
@@ -332,6 +333,22 @@
     </section>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <div class="modal-backdrop" id="confirmActionModal" hidden>
+    <section class="dialog confirm-action-dialog" role="dialog" aria-modal="true" aria-labelledby="confirmActionTitle" aria-describedby="confirmActionMessage">
+      <h2 id="confirmActionTitle">Are you sure?</h2>
+      <p id="confirmActionMessage"></p>
+      <div class="dialog-actions"><button class="modal-button" id="cancelConfirmAction" type="button">Cancel</button><button class="modal-button danger" id="acceptConfirmAction" type="button">Confirm</button></div>
+    </section>
+  </div>
+  <div class="modal-backdrop" id="bulkMoveModal" hidden>
+    <form class="dialog" id="bulkMoveForm" role="dialog" aria-modal="true" aria-labelledby="bulkMoveTitle">
+      <h2 id="bulkMoveTitle">Move selected projects</h2>
+      <label for="bulkMoveFolder">Destination folder</label>
+      <select id="bulkMoveFolder" required></select>
+      <div class="dialog-actions"><button class="modal-button" id="cancelBulkMove" type="button">Cancel</button><button class="modal-button primary" type="submit">Move projects</button></div>
+    </form>
+  </div>
 
   <div class="modal-backdrop" id="saveModal" hidden>
     <form class="dialog" id="saveForm" role="dialog" aria-modal="true" aria-labelledby="saveDialogTitle">
