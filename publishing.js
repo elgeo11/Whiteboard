@@ -735,36 +735,71 @@
   const profileWorkCount = document.getElementById('profileWorkCount');
   const profileStatus = document.getElementById('profileStatus');
   const profileWorkGrid = document.getElementById('profileWorkGrid');
+  const profilePostsStat = document.getElementById('profilePostsStat');
+  const profileFollowingStat = document.getElementById('profileFollowingStat');
+  const profileFollowersStat = document.getElementById('profileFollowersStat');
+  const profileLikesStat = document.getElementById('profileLikesStat');
+  const profileSavesStat = document.getElementById('profileSavesStat');
+  const followProfileButton = document.getElementById('followProfileButton');
+  const editProfileButton = document.getElementById('editProfileButton');
+  const profileEditForm = document.getElementById('profileEditForm');
+  const editDisplayName = document.getElementById('editDisplayName');
+  const editBio = document.getElementById('editBio');
+  const profileEditFeedback = document.getElementById('profileEditFeedback');
+  let viewedProfile = null;
 
-  function renderProfileWorks(rows) {
+
+  async function toggleWorkRelation(table, workId, active) {
+    if (!currentUser) { openModal(); return false; }
+    const query = client.from(table);
+    const key = table === 'work_likes' ? { user_id: currentUser.id, work_id: workId } : { user_id: currentUser.id, work_id: workId };
+    const result = active ? await query.delete().match(key) : await query.insert(key);
+    if (result.error) throw result.error;
+    return !active;
+  }
+
+  async function renderProfileWorks(rows) {
     profileWorkGrid.replaceChildren();
-    rows.forEach(row => {
-      const card = document.createElement('a');
-      card.className = 'explore-card';
-      card.href = publicUrl(row.public_id);
+    for (const row of rows) {
+      const card = document.createElement('article');
+      card.className = 'explore-card profile-artwork-card';
+      const link = document.createElement('a');
+      link.className = 'explore-work-link';
+      link.href = publicUrl(row.public_id);
       const preview = document.createElement('div');
       preview.className = 'explore-preview';
       if (row.previewUrl) {
         const image = document.createElement('img');
-        image.src = row.previewUrl;
-        image.alt = '';
-        image.loading = 'lazy';
-        preview.appendChild(image);
+        image.src = row.previewUrl; image.alt = ''; image.loading = 'lazy'; preview.appendChild(image);
       } else {
-        const fallback = document.createElement('span');
-        fallback.textContent = 'Whiteboard';
-        preview.appendChild(fallback);
+        const fallback = document.createElement('span'); fallback.textContent = 'Whiteboard'; preview.appendChild(fallback);
       }
-      const meta = document.createElement('div');
-      meta.className = 'explore-card-meta';
-      const title = document.createElement('strong');
-      title.textContent = row.title || 'Untitled work';
-      const date = document.createElement('small');
-      date.textContent = row.published_at ? 'Published ' + new Date(row.published_at).toLocaleDateString() : 'Public work';
-      meta.append(title, date);
-      card.append(preview, meta);
-      profileWorkGrid.appendChild(card);
-    });
+      const meta = document.createElement('div'); meta.className = 'explore-card-meta';
+      const title = document.createElement('strong'); title.textContent = row.title || 'Untitled work';
+      const date = document.createElement('small'); date.textContent = row.published_at ? 'Published ' + new Date(row.published_at).toLocaleDateString() : 'Public work';
+      meta.append(title, date); link.append(preview, meta);
+      const actions = document.createElement('div'); actions.className = 'artwork-social-actions';
+      const like = document.createElement('button'); like.type = 'button'; like.className = 'social-action';
+      const save = document.createElement('button'); save.type = 'button'; save.className = 'social-action';
+      const [{ count: likes }, { count: saves }, ownLike, ownSave] = await Promise.all([
+        client.from('work_likes').select('*', { count:'exact', head:true }).eq('work_id',row.id),
+        client.rpc('get_work_save_count', { target_work_id: row.id }),
+        currentUser ? client.from('work_likes').select('work_id').eq('work_id',row.id).eq('user_id',currentUser.id).maybeSingle() : Promise.resolve({data:null}),
+        currentUser ? client.from('work_saves').select('work_id').eq('work_id',row.id).eq('user_id',currentUser.id).maybeSingle() : Promise.resolve({data:null})
+      ]);
+      let liked = Boolean(ownLike.data), saved = Boolean(ownSave.data);
+      let likeCount = likes || 0, saveCount = saves?.data ?? 0;
+      const updateActions = () => {
+        like.textContent = (liked ? '♥ ' : '♡ ') + likeCount;
+        save.textContent = (saved ? '▣ ' : '□ ') + saveCount;
+        like.classList.toggle('selected',liked); save.classList.toggle('selected',saved);
+        like.setAttribute('aria-label',liked?'Unlike artwork':'Like artwork');
+        save.setAttribute('aria-label',saved?'Remove saved artwork':'Save artwork');
+      };
+      like.addEventListener('click',async()=>{try{liked=await toggleWorkRelation('work_likes',row.id,liked);likeCount+=liked?1:-1;updateActions();}catch(e){profileEditFeedback.textContent=e.message;}});
+      save.addEventListener('click',async()=>{try{saved=await toggleWorkRelation('work_saves',row.id,saved);saveCount+=saved?1:-1;updateActions();}catch(e){profileEditFeedback.textContent=e.message;}});
+      updateActions(); actions.append(like,save); card.append(link,actions); profileWorkGrid.appendChild(card);
+    }
   }
 
   async function loadPublicProfile(username) {
