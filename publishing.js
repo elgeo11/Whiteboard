@@ -822,6 +822,7 @@
     viewedPublicDocument = null;
     viewedPublicCreator = null;
     document.body.classList.remove('public-view');
+    window.simpleWhiteboardEditor?.clearPublicWork();
     document.getElementById('publicWorkBar').hidden = true;
     publicWorkDetails.hidden = true;
     document.title = 'SimpleWhiteboard';
@@ -1180,14 +1181,14 @@
       const actions = document.createElement('div'); actions.className = 'artwork-social-actions';
       const like = document.createElement('button'); like.type = 'button'; like.className = 'social-action';
       const save = document.createElement('button'); save.type = 'button'; save.className = 'social-action';
-      const [{ count: likes }, { count: saves }, ownLike, ownSave] = await Promise.all([
+      const [{ count: likes }, saveCountResult, ownLike, ownSave] = await Promise.all([
         client.from('work_likes').select('*', { count:'exact', head:true }).eq('work_id',row.id),
         client.rpc('get_work_save_count', { target_work_id: row.id }),
         currentUser ? client.from('work_likes').select('work_id').eq('work_id',row.id).eq('user_id',currentUser.id).maybeSingle() : Promise.resolve({data:null}),
         currentUser ? client.from('work_saves').select('work_id').eq('work_id',row.id).eq('user_id',currentUser.id).maybeSingle() : Promise.resolve({data:null})
       ]);
       let liked = Boolean(ownLike.data), saved = Boolean(ownSave.data);
-      let likeCount = likes || 0, saveCount = saves?.data ?? 0;
+      let likeCount = likes || 0, saveCount = saveCountResult?.data ?? 0;
       const updateActions = () => {
         like.textContent = (liked ? '♥ ' : '♡ ') + likeCount;
         save.textContent = (saved ? '▣ ' : '□ ') + saveCount;
@@ -1370,6 +1371,7 @@
     else if (url.searchParams.get('work')) loadPublicWork();
     else {
       document.body.classList.remove('public-profile', 'public-view');
+      window.simpleWhiteboardEditor?.clearPublicWork();
       publicWorkDetails.hidden = true;
       document.getElementById('exploreTab').click();
     }
