@@ -176,6 +176,23 @@
       <button class="action-button explore-more" id="exploreMore" type="button" hidden>Load more</button>
     </main>
 
+    <main class="profile-view" id="profileView" hidden>
+      <div class="profile-page" id="profilePage">
+        <button class="back-button profile-back" id="profileBack" type="button">← Back to Explore</button>
+        <section class="profile-header-card">
+          <div class="profile-avatar" id="profileAvatar" aria-hidden="true">?</div>
+          <div class="profile-heading-copy">
+            <h1 id="profileDisplayName">Creator</h1>
+            <span id="profileUsername">@creator</span>
+            <p id="profileBio"></p>
+          </div>
+        </section>
+        <div class="profile-work-heading"><h2>Published work</h2><span id="profileWorkCount"></span></div>
+        <p class="profile-status" id="profileStatus" role="status" aria-live="polite">Loading profile…</p>
+        <div class="explore-grid profile-work-grid" id="profileWorkGrid"></div>
+      </div>
+    </main>
+
     <main class="library-view" id="libraryView" hidden>
       <div class="library-heading">
         <div class="library-title-group">
