@@ -803,6 +803,7 @@
         following = Boolean(followRow);
       } catch (error) { console.warn('[SimpleWhiteboard] Could not load creator follow state:', error); }
     }
+    if (requestSequence !== publicActionsLoadSequence || viewedPublicWork?.id !== workId || (currentUser?.id || null) !== userId) return;
     publicFollowButton.textContent = following ? 'Following' : 'Follow creator';
     publicFollowButton.classList.toggle('primary', !following);
     publicLikeButton.textContent = (liked ? '♥ Liked' : '♡ Like') + ' · ' + (likeCount || 0);
@@ -1156,12 +1157,14 @@
     return !active;
   }
 
-  async function renderProfileWorks(rows) {
+  async function renderProfileWorks(rows, isCurrent = () => true) {
+    if (!isCurrent()) return;
     profileWorkGrid.replaceChildren();
     // A profile query should return unique work IDs; keep the UI resilient if
     // a repeated request or unexpected response contains the same work twice.
     const uniqueRows = [...new Map(rows.map(row => [row.id, row])).values()];
     for (const row of uniqueRows) {
+      if (!isCurrent()) return;
       const card = document.createElement('article');
       card.className = 'explore-card profile-artwork-card';
       const link = document.createElement('a');
@@ -1188,6 +1191,7 @@
         currentUser ? client.from('work_likes').select('work_id').eq('work_id',row.id).eq('user_id',currentUser.id).maybeSingle() : Promise.resolve({data:null}),
         currentUser ? client.from('work_saves').select('work_id').eq('work_id',row.id).eq('user_id',currentUser.id).maybeSingle() : Promise.resolve({data:null})
       ]);
+      if (!isCurrent()) return;
       let liked = Boolean(ownLike.data), saved = Boolean(ownSave.data);
       let likeCount = likes || 0, saveCount = saveCountResult?.data ?? 0;
       const updateActions = () => {
@@ -1339,7 +1343,7 @@
         return row;
       }));
       if (!isCurrentProfileRequest()) return;
-      await renderProfileWorks(cards);
+      await renderProfileWorks(cards, isCurrentProfileRequest);
       if (!isCurrentProfileRequest()) return;
       profileStatus.textContent = cards.length ? '' : 'This creator has not published any work yet.';
       profileStatus.hidden = Boolean(cards.length);
