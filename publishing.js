@@ -637,6 +637,8 @@
     publicCommentList.replaceChildren();
     publicCommentStatus.textContent = '';
     document.body.classList.add('public-view');
+    document.getElementById('homeView').hidden = true;
+    document.getElementById('homeTab').hidden = true;
     document.getElementById('drawingToolbar').hidden = true;
     document.getElementById('editorActions').hidden = true;
     document.getElementById('canvasTab').hidden = true;
@@ -816,7 +818,7 @@
 
   function restoreMainNavigation() {
     document.body.classList.remove('public-view', 'public-profile');
-    ['canvasTab', 'libraryTab', 'exploreTab'].forEach(id => { document.getElementById(id).hidden = false; });
+    ['homeTab', 'canvasTab', 'libraryTab', 'exploreTab'].forEach(id => { document.getElementById(id).hidden = false; });
     document.getElementById('drawingToolbar').hidden = false;
     document.getElementById('editorActions').hidden = false;
   }
@@ -1274,6 +1276,8 @@
       new URL(window.location.href).searchParams.get('profile')?.toLowerCase() === profileKey;
     publicWorkDetails.hidden = true;
     document.body.classList.add('public-profile');
+    document.getElementById('homeView').hidden = true;
+    document.getElementById('homeTab').hidden = true;
     document.getElementById('editorView').hidden = true;
     document.getElementById('drawingToolbar').hidden = true;
     document.getElementById('editorActions').hidden = true;
