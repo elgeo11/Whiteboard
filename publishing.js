@@ -170,7 +170,10 @@
         const { data, error } = await client.auth.signUp({
           email,
           password,
-          options: { data: { username, display_name: username } }
+          options: {
+            data: { username, display_name: username },
+            emailRedirectTo: window.location.origin + window.location.pathname
+          }
         });
         if (error) throw error;
         if (data.session) {
